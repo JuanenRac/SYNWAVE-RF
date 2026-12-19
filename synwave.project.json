@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "ecosystem": "SYNWAVE",
+  "name": "SYNWAVE-RF",
+  "version": "0.0.1",
+  "role": "RF profiles, transmit permission and telemetry",
+  "stack": "C++20",
+  "technologies": [
+    "C++20",
+    "CMake",
+    "Interlock"
+  ],
+  "deployment_target": "Linux on the compute module",
+  "maturity": "scaffolding",
+  "evidence": "none",
+  "hardware_bound": false,
+  "family": "Signal chain",
+  "parent": "SYNWAVE-CORE",
+  "native_version": "0.0.1",
+  "build": "cmake -S . -B build && cmake --build build && ctest --test-dir build",
+  "notes": "Repository skeleton. Transmit permission rule where an unknown input counts as no; tests. Nothing has run on SYNWAVE hardware."
+}
