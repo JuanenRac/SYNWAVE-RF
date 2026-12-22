@@ -24,14 +24,20 @@ struct Conditions {
     Tri external_reference = Tri::Unknown;  // counts only while `reference_required`
     bool reference_required = true;         // false only for a profile that can run on the internal oscillator
     bool on_air_ordered = false;            // an authorised order to transmit, separate from arming
+    bool order_is_local = false;            // given at the unit itself
+    Tri remote_allowed = Tri::Unknown;      // Good when the "local only" lock is read and not set
 };
+
+// A DAB or single-frequency profile needs the external reference; plain FM does not.
+constexpr bool reference_required_for(bool dab, bool single_frequency) { return dab || single_frequency; }
 
 // Every condition except the order itself.
 constexpr bool ready_to_transmit(const Conditions& c) {
     return c.armed && c.interlock == Tri::Good && c.clock == Tri::Good && c.amplifier == Tri::Good && c.power == Tri::Good &&
            c.mute_feedback == Tri::Good && c.heartbeat == Tri::Good && c.converter == Tri::Good &&
            c.configuration == Tri::Good && c.no_latched_fault == Tri::Good &&
-           (!c.reference_required || c.external_reference == Tri::Good);
+           (!c.reference_required || c.external_reference == Tri::Good) &&
+           (c.order_is_local || c.remote_allowed == Tri::Good);
 }
 
 // The software side of the permission. The hardware interlock stays the last authority whatever this returns.

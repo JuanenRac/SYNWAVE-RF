@@ -18,5 +18,6 @@ Every condition is unknown until heard from, and unknown counts as no.
 | No latched fault | `no_latched_fault` |
 | External reference, unless the profile can run without it | `external_reference`, `reference_required` |
 | Order to transmit, separate from arming | `on_air_ordered` |
+| For a remote order, the "local only" lock read and not set | `remote_allowed`, `order_is_local` |
 
 `transmit_permitted()` answers for one instant. `TransmitGate` adds memory: the order has to be seen withdrawn with everything else good and then given; after any loss a new order is needed.
