@@ -18,3 +18,8 @@ enable_testing()
 add_executable(test_tx_permission tests/test_tx_permission.cpp)
 target_include_directories(test_tx_permission PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 add_test(NAME test_tx_permission COMMAND test_tx_permission)
+
+add_executable(test_level_chain tests/test_level_chain.cpp)
+target_include_directories(test_level_chain PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_compile_definitions(test_level_chain PRIVATE SYNWAVE_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
+add_test(NAME test_level_chain COMMAND test_level_chain)
