@@ -62,7 +62,7 @@ L'armement est distinct de l'application d'une configuration, et le logiciel ne 
 
 ## 🔧 Ce qui existe aujourd'hui
 
-La règle d'autorisation en C++ : émettre n'est permis qu'armé et avec toutes les entrées connues et bonnes. Inconnu vaut non. Avec des tests.
+La règle d'autorisation en C++ : émettre n'est permis qu'armé et avec toutes les entrées connues et bonnes. Inconnu vaut non. Ainsi qu'un modèle sur ordinateur du niveau et du gain le long d'une chaîne RF, avec fenêtres de pire cas. Avec des tests.
 
 ## 📊 État du projet
 

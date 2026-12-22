@@ -62,7 +62,7 @@ Armar es distinto de aplicar una configuración, y el software nunca anula el en
 
 ## 🔧 Qué hay hoy
 
-La regla de permiso en C++: solo se permite transmitir armado y con todas las entradas conocidas y correctas. Desconocido cuenta como no. Con pruebas.
+La regla de permiso en C++: solo se permite transmitir armado y con todas las entradas conocidas y correctas. Desconocido cuenta como no. Además, un modelo en el ordenador del nivel y la ganancia a lo largo de una cadena de RF, con ventanas de peor caso. Con pruebas.
 
 ## 📊 Estado del proyecto
 
