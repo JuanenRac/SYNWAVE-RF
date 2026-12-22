@@ -23,3 +23,11 @@ add_executable(test_level_chain tests/test_level_chain.cpp)
 target_include_directories(test_level_chain PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_compile_definitions(test_level_chain PRIVATE SYNWAVE_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
 add_test(NAME test_level_chain COMMAND test_level_chain)
+
+add_executable(test_level_chain_limits tests/test_level_chain_limits.cpp)
+target_include_directories(test_level_chain_limits PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+add_test(NAME test_level_chain_limits COMMAND test_level_chain_limits)
+
+add_executable(test_tx_permission_table tests/test_tx_permission_table.cpp)
+target_include_directories(test_tx_permission_table PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+add_test(NAME test_tx_permission_table COMMAND test_tx_permission_table)
