@@ -62,7 +62,7 @@ Arming is separate from applying a configuration, and software never overrides t
 
 ## 🔧 What is here today
 
-The permission rule in C++: transmit is allowed only when armed and every input is known and good. Unknown counts as no. With tests.
+The permission rule in C++: transmit is allowed only when armed and every input is known and good. Unknown counts as no. Also a host model of the level and gain along an RF chain, with worst-case windows. With tests.
 
 ## 📊 Project status
 
