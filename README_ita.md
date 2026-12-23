@@ -62,14 +62,14 @@ L'armamento è separato dall'applicazione di una configurazione e il software no
 
 ## 🔧 Cosa c'è oggi
 
-La regola di permesso in C++: si trasmette solo se armati e con tutti gli ingressi noti e corretti. Sconosciuto vale no. In più un modello su computer di livello e guadagno lungo una catena RF, con finestre del caso peggiore. Con test.
+La regola di permesso in C++: si trasmette solo se armati e con tutti gli ingressi noti e corretti. Sconosciuto vale no. In più un modello su computer di livello e guadagno lungo una catena RF, con finestre del caso peggiore. Con test. Il permesso richiede anche il riferimento esterno quando il profilo ne ha bisogno, un blocco «solo locale» rifiuta i comandi remoti e un comando di trasmissione vale solo se dato di nuovo.
 
 ## 📊 Stato del progetto
 
 | Voce | Stato |
 |---|---|
 | Scheletro, test e CI | 🟡 |
-| Funzioni | 💡 |
+| Funzioni | 🟡 |
 | Validazione su hardware reale | 🔴 |
 
 🟡 avviato, 💡 previsto, 🔴 non fatto.

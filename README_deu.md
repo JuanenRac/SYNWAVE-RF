@@ -62,14 +62,14 @@ Scharfschalten ist vom Übernehmen einer Konfiguration getrennt, und Software he
 
 ## 🔧 Was heute vorhanden ist
 
-Die Freigaberegel in C++: Senden nur, wenn scharfgeschaltet und alle Eingänge bekannt und in Ordnung sind. Unbekannt zählt als Nein. Dazu ein Rechnermodell von Pegel und Verstärkung entlang einer HF-Kette mit Worst-Case-Fenstern. Mit Tests.
+Die Freigaberegel in C++: Senden nur, wenn scharfgeschaltet und alle Eingänge bekannt und in Ordnung sind. Unbekannt zählt als Nein. Dazu ein Rechnermodell von Pegel und Verstärkung entlang einer HF-Kette mit Worst-Case-Fenstern. Mit Tests. Die Freigabe verlangt außerdem die externe Referenz, wenn das Profil sie braucht, eine Sperre „nur lokal“ weist Fernbefehle ab, und ein Sendebefehl zählt nur, wenn er neu gegeben wird.
 
 ## 📊 Projektstatus
 
 | Punkt | Stand |
 |---|---|
 | Grundgerüst, Tests und CI | 🟡 |
-| Funktionen | 💡 |
+| Funktionen | 🟡 |
 | Prüfung auf echter Hardware | 🔴 |
 
 🟡 begonnen, 💡 geplant, 🔴 nicht erfolgt.

@@ -62,14 +62,14 @@ Armar é distinto de aplicar uma configuração, e o software nunca anula o encr
 
 ## 🔧 O que existe hoje
 
-A regra de permissão em C++: só se pode emitir armado e com todas as entradas conhecidas e boas. Desconhecido conta como não. Além disso, um modelo no computador do nível e do ganho ao longo de uma cadeia RF, com janelas de pior caso. Com testes.
+A regra de permissão em C++: só se pode emitir armado e com todas as entradas conhecidas e boas. Desconhecido conta como não. Além disso, um modelo no computador do nível e do ganho ao longo de uma cadeia RF, com janelas de pior caso. Com testes. A permissão exige também a referência externa quando o perfil a requer, um bloqueio «apenas local» recusa ordens remotas e uma ordem de emitir só conta se for dada de novo.
 
 ## 📊 Estado do projeto
 
 | Item | Estado |
 |---|---|
 | Esqueleto, testes e CI | 🟡 |
-| Funcionalidades | 💡 |
+| Funcionalidades | 🟡 |
 | Validação em hardware real | 🔴 |
 
 🟡 iniciado, 💡 previsto, 🔴 por fazer.
