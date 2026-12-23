@@ -31,3 +31,7 @@ add_test(NAME test_level_chain_limits COMMAND test_level_chain_limits)
 add_executable(test_tx_permission_table tests/test_tx_permission_table.cpp)
 target_include_directories(test_tx_permission_table PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 add_test(NAME test_tx_permission_table COMMAND test_tx_permission_table)
+
+add_executable(test_seeded_properties tests/test_seeded_properties.cpp)
+target_include_directories(test_seeded_properties PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+add_test(NAME test_seeded_properties COMMAND test_seeded_properties)
