@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Tests from fixed seeds (`tests/test_seeded_properties.cpp`): the transmit gate over a long sequence of conditions opens only after the order was withdrawn while ready, and random level chains keep the nominal level inside the worst-case window and under saturation. Logic only; nothing is transmitted.
 - The external reference is required for a DAB or single-frequency profile (`reference_required_for`), and a "local only" lock that is set or unread refuses a remote order to transmit.
 - `TransmitGate`: the order to transmit counts only as a new one, seen withdrawn and then given while every condition is good; a lost condition drops the permission and it does not return by itself. See `docs/TRANSMIT_PERMISSION.md`.
 - Host model of the level and gain along an RF chain (`include/synwave/level_chain.hpp`): nominal level, worst-case window and statistical spread at every stage, saturation, overdrive flags and an output-window check. The chain is read from a key=value text (`tests/chain_model.cfg`) and malformed text is refused; the numbers are placeholders for the model, not design values. Test with hand-worked values.
