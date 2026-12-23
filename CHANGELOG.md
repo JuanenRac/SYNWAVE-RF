@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.1] - Transmit permission rules and level chain model
+
+- Repository skeleton: Transmit permission rule where an unknown input counts as no; tests.
+
 ### Added
 
 - Tests from fixed seeds (`tests/test_seeded_properties.cpp`): the transmit gate over a long sequence of conditions opens only after the order was withdrawn while ready, and random level chains keep the nominal level inside the worst-case window and under saturation. Logic only; nothing is transmitted.
@@ -21,7 +25,3 @@ All notable changes to this project are documented here.
 - The name and e-mail of the author are now in the file headers and in an author section of the README in the eight languages.
 - README (eight languages): SYNWAVE-UPDATER added to the related repositories.
 - The workflows use the newer pinned versions of the actions they call.
-
-## [0.0.1]
-
-- Repository skeleton: Transmit permission rule where an unknown input counts as no; tests.
