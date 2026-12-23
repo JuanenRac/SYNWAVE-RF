@@ -20,6 +20,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- README (eight languages) brought up to date from the shared sources: what is here today and the features row of the status table now say what is in the repository.
 - The transmit permission now also needs the mute feedback, the supervisor heartbeat, the converter, the approved configuration, no latched fault, the external reference when the profile requires it, and an order to transmit separate from arming. Anything unknown still counts as no. The table test covers every combination of them.
 - README (eight languages) and architecture page regenerated from the shared sources.
 - The name and e-mail of the author are now in the file headers and in an author section of the README in the eight languages.

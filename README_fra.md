@@ -62,14 +62,14 @@ L'armement est distinct de l'application d'une configuration, et le logiciel ne 
 
 ## 🔧 Ce qui existe aujourd'hui
 
-La règle d'autorisation en C++ : émettre n'est permis qu'armé et avec toutes les entrées connues et bonnes. Inconnu vaut non. Ainsi qu'un modèle sur ordinateur du niveau et du gain le long d'une chaîne RF, avec fenêtres de pire cas. Avec des tests.
+La règle d'autorisation en C++ : émettre n'est permis qu'armé et avec toutes les entrées connues et bonnes. Inconnu vaut non. Ainsi qu'un modèle sur ordinateur du niveau et du gain le long d'une chaîne RF, avec fenêtres de pire cas. Avec des tests. L'autorisation exige aussi la référence externe quand le profil en a besoin, un verrou « local uniquement » refuse les ordres distants et un ordre d'émettre ne compte que s'il est donné à nouveau.
 
 ## 📊 État du projet
 
 | Élément | État |
 |---|---|
 | Ossature, tests et CI | 🟡 |
-| Fonctions | 💡 |
+| Fonctions | 🟡 |
 | Validation sur matériel réel | 🔴 |
 
 🟡 commencé, 💡 prévu, 🔴 non fait.
