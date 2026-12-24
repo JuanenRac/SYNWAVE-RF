@@ -19,10 +19,17 @@ build/synwave-dabmod multiplex.eti signal.cf32
 | `--rate` | 2048000, 4096000 or 8192000 samples a second | 2048000 |
 | `--level X` | RMS of the OFDM symbols, of full scale | 0.2 |
 | `--cutoff HZ`, `--taps N`, `--beta X` | the FIR low-pass | 850000, 63 (125, 249 at higher rates), 5.65 |
-| `--no-fir` | no filter | filter on |
-| `--pairs FILE`, `--iq-hex FILE` | test vectors, see below | off |
+| `--fir`, `--no-fir` | the filter on or off | on |
+| `--pairs FILE`, `--no-pairs` | test vectors of the QPSK symbols, see below | off |
+| `--iq-hex FILE`, `--no-iq-hex` | test vectors of the samples, see below | off |
+| `--report`, `--no-report` | the report on standard error | on |
+| `--config FILE` | settings kept in a file, see below | none |
 
 A report in JSON goes to standard error: mode, ETI frames read, frames with the ERR flag set (they are modulated all the same), transmission frames, samples and values held at full scale.
+
+## Settings file
+
+`--config FILE` reads `key = value` lines, so that the choices stay from one run to the next; [examples/dabmod.conf](examples/dabmod.conf) lists every key with its default. Each optional function has its own switch (`fir`, `pairs`, `iq_hex`, `report`, each `on` or `off`). The command line overrides the file. Paths of the test vector files in it are relative to its folder. A wrong line stops the program before anything is written.
 
 ## What it does
 
@@ -44,6 +51,7 @@ With the default settings the filter is flat within 0.05 dB up to 770 kHz and at
 
 `ctest` runs on every change:
 
+- `test_dabmod_settings`: the defaults, every switch, the example file and the values refused.
 - `test_dabmod_figures`: figures printed in the standard (pseudo random sequence, puncturing, table 38, rows of the frequency interleaving tables, capacity units of every protection profile), the transform, the filter and the sample formats.
 - `test_dabmod_chain`: SIMULATED multiplexes through the modulator in the four modes, with and without the filter, and back through a plain receiver written for the test (`tests/dabmod_support.hpp`): every FIC and every sub-channel byte for byte.
 
