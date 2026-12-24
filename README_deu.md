@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | Technik | C++20 |
 | Ziel | Linux auf dem Rechenmodul |
 | Lizenz | GPL-3.0-or-later |
-| Tests | 5 (`ctest`) |
+| Tests | 7 (`ctest`) |
 
 ## 📡 Worum es geht
 
@@ -64,6 +64,8 @@ Scharfschalten ist vom Übernehmen einer Konfiguration getrennt, und Software he
 ## 🔧 Was heute vorhanden ist
 
 Die Freigaberegel in C++: Senden nur, wenn scharfgeschaltet und alle Eingänge bekannt und in Ordnung sind. Unbekannt zählt als Nein. Dazu ein Rechnermodell von Pegel und Verstärkung entlang einer HF-Kette mit Worst-Case-Fenstern. Mit Tests. Die Freigabe verlangt außerdem die externe Referenz, wenn das Profil sie braucht, eine Sperre „nur lokal“ weist Fernbefehle ab, und ein Sendebefehl zählt nur, wenn er neu gegeben wird.
+
+Außerdem ein DAB-Modulator in Software, `synwave-dabmod`: von ETI(NI) zu einer Datei mit I/Q-Werten in den Übertragungsmodi I bis IV, mit FIR-Tiefpass. Er schreibt nur Dateien; es wird kein Funkgerät geöffnet. Siehe [docs/DAB_MODULATOR.md](docs/DAB_MODULATOR.md).
 
 ## 📊 Projektstatus
 

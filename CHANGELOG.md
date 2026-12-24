@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- DAB modulator in software (`include/synwave/dabmod/`, program `synwave-dabmod`): from ETI(NI) to complex samples in transmission modes I to IV, written from ETSI EN 300 401, with equal and unequal error protection, at 2.048, 4.096 or 8.192 MS/s. It writes files only; no radio is opened.
+- FIR low-pass (Kaiser window) for the samples of the modulator, on by default, with cutoff, length and window as options.
+- Output as cf32, cs16, cs8 or cu8, and test vectors (bits of each QPSK symbol and samples in hexadecimal) to compare other designs of the modulator with. See `docs/DAB_MODULATOR.md`.
+- Tests of the modulator in the four modes back to the bytes of the SIMULATED multiplex, against figures of the standard, of the filter and of the sample formats, and a check run by hand with the multiplexer and the demodulator of the other SYNWAVE repositories (`tests/chain/end_to_end.py`).
 - The project manifest and the texts of the README files (eight languages) describe what the repository does today in place of calling it a skeleton.
 - README (eight languages): the quick facts give the number of automated tests. The list of repositories includes SYNWAVE-IOS.
 

@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | Tecnologie | C++20 |
 | Destinazione | Linux sul modulo di calcolo |
 | Licenza | GPL-3.0-or-later |
-| Test | 5 (`ctest`) |
+| Test | 7 (`ctest`) |
 
 ## 📡 Che cos'è
 
@@ -64,6 +64,8 @@ L'armamento è separato dall'applicazione di una configurazione e il software no
 ## 🔧 Cosa c'è oggi
 
 La regola di permesso in C++: si trasmette solo se armati e con tutti gli ingressi noti e corretti. Sconosciuto vale no. In più un modello su computer di livello e guadagno lungo una catena RF, con finestre del caso peggiore. Con test. Il permesso richiede anche il riferimento esterno quando il profilo ne ha bisogno, un blocco «solo locale» rifiuta i comandi remoti e un comando di trasmissione vale solo se dato di nuovo.
+
+Inoltre un modulatore DAB software, `synwave-dabmod`: da ETI(NI) a un file di campioni I/Q nei modi di trasmissione da I a IV, con un filtro passa basso FIR. Scrive solo file; non apre alcuna radio. Vedi [docs/DAB_MODULATOR.md](docs/DAB_MODULATOR.md).
 
 ## 📊 Stato del progetto
 
