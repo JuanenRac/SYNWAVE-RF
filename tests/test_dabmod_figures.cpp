@@ -57,18 +57,18 @@ int standard_figures() {
     CHECK(f4[9] == 299 && f4[13] == 271);
 
     // Tables 34 and 36: capacity units per 8 kbit/s of set A and per 32 kbit/s of set B.
-    const std::array<unsigned, 4> a{12, 8, 6, 4}, b{27, 21, 18, 15};
+    const std::array<std::size_t, 4> a{12, 8, 6, 4}, b{27, 21, 18, 15};  // wide, so no product is cut short
     for (unsigned level = 1; level <= 4; ++level) {
-        for (unsigned n = 1; n <= 228; ++n) {
-            const auto set_a = eep_profile(8 * n, false, level);
-            if (a[level - 1] * n <= kCapacityUnits && n <= 228) {
+        for (std::size_t n = 1; n <= 228; ++n) {
+            const auto set_a = eep_profile(static_cast<unsigned>(8 * n), false, level);
+            if (a[level - 1] * n <= kCapacityUnits) {
                 CHECK(set_a.has_value() && set_a->output_bits() == a[level - 1] * n * kCuBits && set_a->input_bits() == 192 * n);
             } else {
                 CHECK(!set_a.has_value());
             }
         }
-        for (unsigned n = 1; n <= 57; ++n) {
-            const auto set_b = eep_profile(32 * n, true, level);
+        for (std::size_t n = 1; n <= 57; ++n) {
+            const auto set_b = eep_profile(static_cast<unsigned>(32 * n), true, level);
             if (b[level - 1] * n <= kCapacityUnits) {
                 CHECK(set_b.has_value() && set_b->output_bits() == b[level - 1] * n * kCuBits);
             } else {

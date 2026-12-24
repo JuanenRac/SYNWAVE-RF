@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- The test of the protection profiles of the DAB modulator computes its sizes in the wide type they are compared in.
 - `synwave-dabmod` keeps its settings in a file (`--config`, example in `docs/examples/dabmod.conf`), and each optional function has its own switch: FIR filter (on by default), the two test vector files (off) and the report (on).
 - DAB modulator in software (`include/synwave/dabmod/`, program `synwave-dabmod`): from ETI(NI) to complex samples in transmission modes I to IV, written from ETSI EN 300 401, with equal and unequal error protection, at 2.048, 4.096 or 8.192 MS/s. It writes files only; no radio is opened.
 - FIR low-pass (Kaiser window) for the samples of the modulator, on by default, with cutoff, length and window as options.
