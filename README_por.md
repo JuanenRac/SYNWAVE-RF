@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | Tecnologia | C++20 |
 | Destino | Linux no módulo de computação |
 | Licença | GPL-3.0-or-later |
-| Testes | 5 (`ctest`) |
+| Testes | 7 (`ctest`) |
 
 ## 📡 O que é
 
@@ -64,6 +64,8 @@ Armar é distinto de aplicar uma configuração, e o software nunca anula o encr
 ## 🔧 O que existe hoje
 
 A regra de permissão em C++: só se pode emitir armado e com todas as entradas conhecidas e boas. Desconhecido conta como não. Além disso, um modelo no computador do nível e do ganho ao longo de uma cadeia RF, com janelas de pior caso. Com testes. A permissão exige também a referência externa quando o perfil a requer, um bloqueio «apenas local» recusa ordens remotas e uma ordem de emitir só conta se for dada de novo.
+
+Além disso, um modulador DAB por software, `synwave-dabmod`: de ETI(NI) para um ficheiro de amostras I/Q nos modos de transmissão I a IV, com um filtro FIR passa-baixo. Apenas escreve ficheiros; não abre nenhum rádio. Ver [docs/DAB_MODULATOR.md](docs/DAB_MODULATOR.md).
 
 ## 📊 Estado do projeto
 
