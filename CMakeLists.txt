@@ -48,3 +48,8 @@ foreach(target synwave-dabmod test_dabmod_figures test_dabmod_chain)
 endforeach()
 add_test(NAME test_dabmod_figures COMMAND test_dabmod_figures)
 add_test(NAME test_dabmod_chain COMMAND test_dabmod_chain)
+
+add_executable(test_dabmod_settings tests/test_dabmod_settings.cpp)
+target_include_directories(test_dabmod_settings PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_compile_definitions(test_dabmod_settings PRIVATE SYNWAVE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+add_test(NAME test_dabmod_settings COMMAND test_dabmod_settings)
