@@ -5,7 +5,8 @@
 // =============================================================================
 // The DAB signal of ETSI EN 300 401 as complex baseband samples in memory, from ETI(NI) frames: common interleaved frames
 // (clause 13), block partitioning, QPSK, frequency interleaving, differential modulation and OFDM (clause 14).
-// It drives no device: nothing is transmitted. No transmitter identification (TII).
+// It drives no device: nothing is transmitted.
+// Optional: transmitter identification in the null symbol (mode I) and crest factor reduction by clipping and filtering.
 #pragma once
 
 #include <algorithm>
@@ -23,6 +24,7 @@
 #include "synwave/dabmod/coding.hpp"
 #include "synwave/dabmod/eti.hpp"
 #include "synwave/dabmod/tables.hpp"
+#include "synwave/dabmod/tii.hpp"
 
 namespace synwave::rf::dabmod {
 
@@ -65,6 +67,11 @@ struct Settings {
     unsigned mode = 1;         // 1 to 4
     unsigned oversample = 1;   // 1, 2 or 4 times 2.048 MS/s
     double level = 0.2;        // RMS of the samples of an OFDM symbol, of full scale
+    bool tii = false;          // transmitter identification, mode I only, every other transmission frame
+    unsigned tii_main = 0, tii_sub = 0;
+    bool cfr = false;          // crest factor reduction: clip each symbol, keep only the carriers, repeat
+    double cfr_papr_db = 8.0;  // clipping level above the RMS
+    unsigned cfr_iterations = 4;
 };
 
 enum class PushResult {
@@ -88,6 +95,9 @@ public:
     // The bits of the symbols 2 to L of the last transmission frame, frame_bits() of them.
     const Bits& bits() const { return bits_; }
     std::size_t frame_samples() const { return mode_.frame_samples() * settings_.oversample; }
+    // The time stamp and the frame phase of the first logical frame of the last transmission frame.
+    std::optional<std::uint32_t> tsta() const { return tsta_; }
+    unsigned first_phase() const { return first_phase_; }
 
     PushResult push(const EtiFrame& frame, std::vector<Sample>& samples) {
         std::vector<Plan> plan;
@@ -122,6 +132,10 @@ public:
         channels_ = std::move(next);
 
         if (held_ == 0 && frame.phase % mode_.cifs != 0) return PushResult::Waiting;
+        if (held_ == 0) {
+            tsta_ = frame.tsta;
+            first_phase_ = frame.phase;
+        }
         fic_[held_] = encode(frame.fic.data(), fic_profile(mode_));
         cif_[held_] = std::move(cif);
         if (++held_ < mode_.cifs) return PushResult::Pending;
@@ -190,12 +204,26 @@ private:
         const std::size_t os = settings_.oversample;
         const std::size_t size = mode_.fft * os;
         const std::size_t guard = mode_.guard * os;
-        samples.assign(frame_samples(), Sample(0.0F, 0.0F));  // the null symbol stays at zero
+        samples.assign(frame_samples(), Sample(0.0F, 0.0F));  // the null symbol stays at zero without TII
         std::vector<std::complex<double>> z(k);
         for (std::size_t n = 0; n < k; ++n) z[n] = std::polar(1.0, kPi / 2.0 * phase_reference_quarters(mode_, carriers_[n]));
         const double half = std::sqrt(0.5);
         const double scale = settings_.level / std::sqrt(static_cast<double>(k));
         std::vector<std::complex<double>> spectrum(size);
+        // TII goes in the frames whose first logical frame has phase 0: every other transmission frame of mode I.
+        if (settings_.tii && mode_.number == 1 && first_phase_ == 0) {
+            std::fill(spectrum.begin(), spectrum.end(), std::complex<double>());
+            for (const int c : tii_carriers(settings_.tii_main, settings_.tii_sub)) {
+                const std::complex<double> value = std::polar(1.0, kPi / 2.0 * phase_reference_quarters(mode_, c));
+                spectrum[bin(c, size)] = spectrum[bin(c + 1, size)] = value;
+            }
+            fft_.run(spectrum);
+            const std::size_t length = mode_.null_length * os;
+            for (std::size_t t = 0; t < length; ++t) {
+                const std::complex<double> v = spectrum[(t + 2 * size - length) % size] * scale;
+                samples[t] = Sample(static_cast<float>(v.real()), static_cast<float>(v.imag()));
+            }
+        }
         for (std::size_t l = 0; l < mode_.symbols; ++l) {
             if (l > 0) {
                 const std::uint8_t* p = bits_.data() + (l - 1) * 2 * k;
@@ -205,16 +233,37 @@ private:
                 }
             }
             std::fill(spectrum.begin(), spectrum.end(), std::complex<double>());
-            for (std::size_t n = 0; n < k; ++n) {
-                const int c = carriers_[n];
-                spectrum[c >= 0 ? static_cast<std::size_t>(c) : size - static_cast<std::size_t>(-c)] = z[n];
-            }
+            for (std::size_t n = 0; n < k; ++n) spectrum[bin(carriers_[n], size)] = z[n];
             fft_.run(spectrum);
+            if (settings_.cfr) reduce_crest(spectrum, scale);
             Sample* out = samples.data() + mode_.null_length * os + l * (size + guard);
             for (std::size_t t = 0; t < size + guard; ++t) {
                 const std::complex<double> v = spectrum[(t + size - guard) % size] * scale;
                 out[t] = Sample(static_cast<float>(v.real()), static_cast<float>(v.imag()));
             }
+        }
+    }
+
+    static std::size_t bin(int carrier, std::size_t size) {
+        return carrier >= 0 ? static_cast<std::size_t>(carrier) : size - static_cast<std::size_t>(-carrier);
+    }
+
+    // Iterative clipping and filtering of one useful symbol (before scaling): what the clipping puts outside the carriers is
+    // removed, what it puts on them stays and costs modulation error ratio. The peaks grow back a little after each filter.
+    void reduce_crest(std::vector<std::complex<double>>& x, double scale) const {
+        const std::size_t size = x.size();
+        const double limit = settings_.level * std::pow(10.0, settings_.cfr_papr_db / 20.0) / scale;
+        std::vector<std::complex<double>> f(size), kept(size);
+        for (unsigned it = 0; it < settings_.cfr_iterations; ++it) {
+            for (std::size_t t = 0; t < size; ++t) {
+                const double r = std::abs(x[t]);
+                f[t] = std::conj(r > limit ? x[t] * (limit / r) : x[t]);
+            }
+            fft_.run(f);
+            std::fill(kept.begin(), kept.end(), std::complex<double>());
+            for (const int c : carriers_) kept[bin(c, size)] = std::conj(f[bin(c, size)]) / static_cast<double>(size);
+            fft_.run(kept);
+            x.swap(kept);
         }
     }
 
@@ -230,6 +279,8 @@ private:
     std::size_t held_ = 0;
     unsigned next_phase_ = 0;
     bool started_ = false;
+    std::optional<std::uint32_t> tsta_;
+    unsigned first_phase_ = 0;
 };
 
 }  // namespace synwave::rf::dabmod

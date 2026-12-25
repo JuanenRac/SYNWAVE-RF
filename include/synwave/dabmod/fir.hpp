@@ -87,4 +87,15 @@ private:
     std::size_t skip_;
 };
 
+// A whole signal through the filter at once, aligned with its input. Frames that follow one another have to be filtered as
+// one signal: filtered one by one, the tail of each would be cut off and the step would show far from the channel.
+inline std::vector<std::complex<float>> filter_signal(const std::vector<double>& taps, const std::vector<std::complex<float>>& in) {
+    FirFilter filter(taps);
+    std::vector<std::complex<float>> out, tail;
+    filter.process(in, out);
+    filter.flush(tail);
+    out.insert(out.end(), tail.begin(), tail.end());
+    return out;
+}
+
 }  // namespace synwave::rf::dabmod

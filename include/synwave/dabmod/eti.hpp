@@ -9,6 +9,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -40,6 +41,7 @@ struct EtiFrame {
     unsigned count = 0;     // FCT, 0 to 249
     unsigned phase = 0;     // FP, 0 to 7: the CIF count modulo 8
     unsigned mode = 1;      // transmission mode from MID, 1 to 4
+    std::optional<std::uint32_t> tsta;  // time stamp (TIST) in units of 1/16.384 MHz inside the second; none when not sent
     Bytes fic;
     std::vector<Stream> streams;
 };
@@ -81,6 +83,13 @@ inline bool read_eti_frame(const std::uint8_t* data, EtiFrame& out, std::string&
     if (start + size + 2 > kEtiFrameBytes) return fail("the streams do not fit in the frame");
     const std::uint16_t main_crc = static_cast<std::uint16_t>((data[start + size] << 8) | data[start + size + 1]);
     if (crc16(data + start, size) != main_crc) return fail("the CRC of the main stream data is wrong");
+    // ETS 300 799: after the CRC and two reserved bytes, one reserved byte and the 24 bits of the stamp.
+    out.tsta.reset();
+    const std::size_t stamp = start + size + 4;
+    if (stamp + 4 <= kEtiFrameBytes) {
+        const std::uint32_t value = (std::uint32_t{data[stamp + 1]} << 16) | (std::uint32_t{data[stamp + 2]} << 8) | data[stamp + 3];
+        if (value < 16384000U) out.tsta = value;  // 0xFFFFFF and anything past one second is no time
+    }
     std::size_t at = start;
     out.fic.assign(data + at, data + at + fic_bytes);
     at += fic_bytes;

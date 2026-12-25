@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- `synwave-dabmod` reads the time stamp (TIST) of ETI(NI) and, with `--sfn`, places each transmission frame at the instant inside the second that the stamp and the offset of the site say, for single frequency networks; the output starts on a whole second. Off by default. Nothing is transmitted.
+- With `--sfn`, a frame without time stamp is silence (`sfn_mute`, on by default).
+- Transmitter identification (TII) in the null symbol, mode I (`--tii MAIN:SUB`, off by default).
+- Crest factor reduction by clipping and filtering (`--cfr`, off by default).
+- Digital predistortion against a SIMULATED amplifier model (`--dpd`, off by default).
+- Measurements of PAPR, MER and the spectrum mask before and after, in the report (`--measure`, off by default).
 - The test of the protection profiles of the DAB modulator computes its sizes in the wide type they are compared in.
 - `synwave-dabmod` keeps its settings in a file (`--config`, example in `docs/examples/dabmod.conf`), and each optional function has its own switch: FIR filter (on by default), the two test vector files (off) and the report (on).
 - DAB modulator in software (`include/synwave/dabmod/`, program `synwave-dabmod`): from ETI(NI) to complex samples in transmission modes I to IV, written from ETSI EN 300 401, with equal and unequal error protection, at 2.048, 4.096 or 8.192 MS/s. It writes files only; no radio is opened.

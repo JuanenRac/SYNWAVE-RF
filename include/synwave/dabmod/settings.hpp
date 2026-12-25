@@ -30,6 +30,19 @@ struct Options {
     bool pairs = false, iq_hex = false;  // the two test vector files
     std::string pairs_file, iq_hex_file;
     bool report = true;  // the JSON report on stderr
+    // Single frequency network: place the frames by their time stamps. Without a stamp the frame is silence.
+    bool sfn = false, sfn_mute = true;
+    double sfn_offset_us = 0.0;
+    bool tii = false;  // transmitter identification
+    unsigned tii_main = 0, tii_sub = 0;
+    bool cfr = false;  // crest factor reduction
+    double cfr_papr_db = 8.0;
+    unsigned cfr_iterations = 4;
+    bool dpd = false;  // predistortion against the SIMULATED amplifier
+    unsigned dpd_order = 9;
+    double pa_backoff_db = 9.0, pa_smoothness = 2.0, pa_phase_deg = 10.0;  // the SIMULATED amplifier
+    bool measure = false;  // PAPR, MER and mask in the report
+    unsigned measure_frames = 2;
 };
 
 inline bool parse_number(const std::string& text, double low, double high, double& out) {
@@ -44,6 +57,14 @@ inline bool parse_switch(const std::string& text, bool& out) {
     if (text == "on") out = true;
     else if (text == "off") out = false;
     else return false;
+    return true;
+}
+
+// A whole number from `low` to `high`; a refused text changes nothing.
+inline bool parse_whole(const std::string& text, unsigned low, unsigned high, unsigned& out) {
+    double x = 0.0;
+    if (!parse_number(text, low, high, x) || x != std::floor(x)) return false;
+    out = static_cast<unsigned>(x);
     return true;
 }
 
@@ -82,6 +103,40 @@ inline std::string set_option(Options& o, const std::string& key, const std::str
         o.iq_hex_file = value;
     } else if (key == "report") {
         if (!parse_switch(value, o.report)) return "report is on or off";
+    } else if (key == "sfn") {
+        if (!parse_switch(value, o.sfn)) return "sfn is on or off";
+    } else if (key == "sfn_mute") {
+        if (!parse_switch(value, o.sfn_mute)) return "sfn_mute is on or off";
+    } else if (key == "sfn_offset_us") {
+        if (!parse_number(value, -1e6, 1e6, o.sfn_offset_us)) return "the offset goes from -1000000 to 1000000 microseconds";
+    } else if (key == "tii") {
+        if (!parse_switch(value, o.tii)) return "tii is on or off";
+    } else if (key == "tii_main") {
+        if (!parse_whole(value, 0, 69, o.tii_main)) return "the TII main identifier goes from 0 to 69";
+    } else if (key == "tii_sub") {
+        if (!parse_whole(value, 0, 23, o.tii_sub)) return "the TII sub identifier goes from 0 to 23";
+    } else if (key == "cfr") {
+        if (!parse_switch(value, o.cfr)) return "cfr is on or off";
+    } else if (key == "cfr_papr_db") {
+        if (!parse_number(value, 3.0, 15.0, o.cfr_papr_db)) return "the clipping level goes from 3 to 15 dB";
+    } else if (key == "cfr_iterations") {
+        if (!parse_whole(value, 1, 16, o.cfr_iterations)) return "the clipping iterations go from 1 to 16";
+    } else if (key == "dpd") {
+        if (!parse_switch(value, o.dpd)) return "dpd is on or off";
+    } else if (key == "dpd_order") {
+        unsigned order = 0;
+        if (!parse_whole(value, 3, 11, order) || order % 2 == 0) return "the order of the predistorter is 3, 5, 7, 9 or 11";
+        o.dpd_order = order;
+    } else if (key == "pa_backoff_db") {
+        if (!parse_number(value, 3.0, 20.0, o.pa_backoff_db)) return "the back off goes from 3 to 20 dB";
+    } else if (key == "pa_smoothness") {
+        if (!parse_number(value, 0.5, 10.0, o.pa_smoothness)) return "the smoothness goes from 0.5 to 10";
+    } else if (key == "pa_phase_deg") {
+        if (!parse_number(value, 0.0, 45.0, o.pa_phase_deg)) return "the phase shift goes from 0 to 45 degrees";
+    } else if (key == "measure") {
+        if (!parse_switch(value, o.measure)) return "measure is on or off";
+    } else if (key == "measure_frames") {
+        if (!parse_whole(value, 1, 8, o.measure_frames)) return "the measured frames go from 1 to 8";
     } else {
         return "unknown setting " + key;
     }
