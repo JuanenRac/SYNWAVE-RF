@@ -65,7 +65,7 @@ L'armement est distinct de l'application d'une configuration, et le logiciel ne 
 
 La règle d'autorisation en C++ : émettre n'est permis qu'armé et avec toutes les entrées connues et bonnes. Inconnu vaut non. Ainsi qu'un modèle sur ordinateur du niveau et du gain le long d'une chaîne RF, avec fenêtres de pire cas. Avec des tests. L'autorisation exige aussi la référence externe quand le profil en a besoin, un verrou « local uniquement » refuse les ordres distants et un ordre d'émettre ne compte que s'il est donné à nouveau.
 
-Ainsi qu'un modulateur DAB logiciel, `synwave-dabmod` : d'un ETI(NI) à un fichier d'échantillons I/Q dans les modes de transmission I à IV, avec un filtre passe-bas FIR. Il n'écrit que des fichiers ; aucune radio n'est ouverte. Voir [docs/DAB_MODULATOR.md](docs/DAB_MODULATOR.md).
+Ainsi qu'un modulateur DAB logiciel, `synwave-dabmod` : d'un ETI(NI) à un fichier d'échantillons I/Q dans les modes de transmission I à IV, avec un filtre passe-bas FIR. Il n'écrit que des fichiers ; aucune radio n'est ouverte. Voir [docs/DAB_MODULATOR.md](docs/DAB_MODULATOR.md). Avec `--sfn`, le modulateur place chaque trame selon l'horodatage de l'ETI (réseaux à fréquence unique) et peut ajouter l'identification de l'émetteur (TII), la réduction du facteur de crête et la prédistorsion face à un amplificateur SIMULÉ ; tout est désactivé par défaut.
 
 ## 📊 État du projet
 

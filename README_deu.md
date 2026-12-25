@@ -65,7 +65,7 @@ Scharfschalten ist vom Übernehmen einer Konfiguration getrennt, und Software he
 
 Die Freigaberegel in C++: Senden nur, wenn scharfgeschaltet und alle Eingänge bekannt und in Ordnung sind. Unbekannt zählt als Nein. Dazu ein Rechnermodell von Pegel und Verstärkung entlang einer HF-Kette mit Worst-Case-Fenstern. Mit Tests. Die Freigabe verlangt außerdem die externe Referenz, wenn das Profil sie braucht, eine Sperre „nur lokal“ weist Fernbefehle ab, und ein Sendebefehl zählt nur, wenn er neu gegeben wird.
 
-Außerdem ein DAB-Modulator in Software, `synwave-dabmod`: von ETI(NI) zu einer Datei mit I/Q-Werten in den Übertragungsmodi I bis IV, mit FIR-Tiefpass. Er schreibt nur Dateien; es wird kein Funkgerät geöffnet. Siehe [docs/DAB_MODULATOR.md](docs/DAB_MODULATOR.md).
+Außerdem ein DAB-Modulator in Software, `synwave-dabmod`: von ETI(NI) zu einer Datei mit I/Q-Werten in den Übertragungsmodi I bis IV, mit FIR-Tiefpass. Er schreibt nur Dateien; es wird kein Funkgerät geöffnet. Siehe [docs/DAB_MODULATOR.md](docs/DAB_MODULATOR.md). Mit `--sfn` setzt der Modulator jeden Rahmen nach dem Zeitstempel von ETI (Gleichwellennetze) und kann Senderkennung (TII), Crestfaktor-Reduktion und Vorverzerrung gegen einen SIMULIERTEN Verstärker hinzufügen; alles ab Werk aus.
 
 ## 📊 Projektstatus
 
