@@ -45,7 +45,7 @@ inline void put16(Bytes& out, std::uint16_t value) {
 
 // One frame of 6 144 bytes with logical frame number `count`.
 inline Bytes write_eti(unsigned mode_number, unsigned count, const Bytes& fic, const std::vector<Channel>& channels,
-                       const std::vector<Bytes>& data) {
+                       const std::vector<Bytes>& data, std::uint32_t tsta = 0xFFFFFF) {
     std::size_t words = channels.size() + 1 + fic.size() / 4;
     for (const Bytes& d : data) words += d.size() / 4;
     Bytes header{static_cast<std::uint8_t>(count % 250), static_cast<std::uint8_t>(0x80U | channels.size()),
@@ -71,7 +71,9 @@ inline Bytes write_eti(unsigned mode_number, unsigned count, const Bytes& fic, c
     out.insert(out.end(), stream.begin(), stream.end());
     put16(out, crc16(stream.data(), stream.size()));
     put16(out, 0xFFFF);
-    out.insert(out.end(), 4, 0xFF);  // no time stamp
+    out.push_back(0xFF);             // reserved byte, then the time stamp: 0xFFFFFF is none
+    out.push_back(static_cast<std::uint8_t>(tsta >> 16));
+    put16(out, static_cast<std::uint16_t>(tsta));
     out.resize(kEtiFrameBytes, 0x55);
     return out;
 }

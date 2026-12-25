@@ -23,13 +23,22 @@ build/synwave-dabmod multiplex.eti signal.cf32
 | `--pairs FILE`, `--no-pairs` | test vectors of the QPSK symbols, see below | off |
 | `--iq-hex FILE`, `--no-iq-hex` | test vectors of the samples, see below | off |
 | `--report`, `--no-report` | the report on standard error | on |
+| `--sfn`, `--no-sfn` | time the frames by their time stamps, see Single frequency network | off |
+| `--sfn-offset-us X` | delay of this site, -1000000 to 1000000 | 0 |
+| `--sfn-mute`, `--no-sfn-mute` | silence for a frame without time stamp, while `sfn` is on | on |
+| `--tii MAIN:SUB`, `--no-tii` | transmitter identification, mode I | off |
+| `--cfr`, `--no-cfr` | crest factor reduction | off |
+| `--cfr-papr-db X`, `--cfr-iterations N` | clipping level above the RMS (3 to 15), passes (1 to 16) | 8, 4 |
+| `--dpd`, `--no-dpd`, `--dpd-order N` | predistortion for the SIMULATED amplifier, odd order 3 to 11 | off, 9 |
+| `--pa-backoff-db X`, `--pa-smoothness X`, `--pa-phase-deg X` | the SIMULATED amplifier | 9, 2, 10 |
+| `--measure`, `--no-measure`, `--measure-frames N` | PAPR, MER and mask in the report, over the first N transmission frames (1 to 8) | off, 2 |
 | `--config FILE` | settings kept in a file, see below | none |
 
-A report in JSON goes to standard error: mode, ETI frames read, frames with the ERR flag set (they are modulated all the same), transmission frames, samples and values held at full scale.
+A report in JSON goes to standard error: mode, ETI frames read, frames with the ERR flag set (they are modulated all the same), transmission frames, samples and values held at full scale, and one object for each of `sfn`, `tii`, `cfr`, `dpd` and `measurements` when that function is on.
 
 ## Settings file
 
-`--config FILE` reads `key = value` lines, so that the choices stay from one run to the next; [examples/dabmod.conf](examples/dabmod.conf) lists every key with its default. Each optional function has its own switch (`fir`, `pairs`, `iq_hex`, `report`, each `on` or `off`). The command line overrides the file. Paths of the test vector files in it are relative to its folder. A wrong line stops the program before anything is written.
+`--config FILE` reads `key = value` lines, so that the choices stay from one run to the next; [examples/dabmod.conf](examples/dabmod.conf) lists every key with its default. Each optional function has its own switch (`fir`, `pairs`, `iq_hex`, `report`, `sfn`, `sfn_mute`, `tii`, `cfr`, `dpd`, `measure`, each `on` or `off`). The command line overrides the file. Paths of the test vector files in it are relative to its folder. A wrong line stops the program before anything is written.
 
 ## What it does
 
@@ -40,12 +49,54 @@ A report in JSON goes to standard error: mode, ETI frames read, frames with the 
 | Convolutional code and puncturing: FIC, equal protection of sets A and B, the 64 profiles of unequal protection | 11 |
 | Time interleaving, starting empty | 12 |
 | Common interleaved frame, padding of the unused capacity units | 13 |
-| Null symbol (all zero, no TII), phase reference symbol, block partitioning, QPSK, frequency interleaving, differential modulation, guard interval | 14 |
+| Null symbol (zero, or TII, see below), phase reference symbol, block partitioning, QPSK, frequency interleaving, differential modulation, guard interval | 14 |
 | FIR low-pass: sinc under a Kaiser window, unit gain, its delay taken out | |
 
 A transmission frame starts at an ETI frame whose frame phase is a multiple of the number of CIFs of the mode (4, 1, 1 and 2 for modes I to IV). The first fifteen logical frames of a signal are not complete because of the time interleaving. After a gap in the frame phase the interleaving starts again.
 
 With the default settings the filter is flat within 0.05 dB up to 770 kHz and attenuates more than 55 dB from 930 kHz (computed from the taps by the tests). The spectrum has **not** been checked against the emission masks, which also depend on the converters and the amplifier.
+
+## Single frequency network
+
+With `sfn` on, the time stamp (TIST, ETS 300 799: 24 bits in units of 1/16.384 MHz inside the second) of the first ETI frame of each transmission frame says where it goes:
+
+- Sample 0 of the output stands for a whole second, the pulse per second of a time reference. Which second is not decided by this program, and it reads no clock.
+- The transmission frame starts at the instant inside the second given by its stamp plus `sfn_offset_us`, rounded to a sample. Silence is put before it as needed. All sites of a network take the same stamps; the offset is what tells them apart.
+- A stamp that leaves the 96 ms grid (or that of the mode) puts in silence up to the next moment it names and is counted as `stamp_jumps`. One sample of difference is taken as rounding.
+- A frame without a stamp (`FFFFFF`) is silence, null symbol and TII included, unless `sfn_mute` is off.
+
+`synwave-muxd` of SYNWAVE-MUX writes the stamps with `time_stamps = on`. Without `sfn` the stamps are ignored.
+
+## Transmitter identification
+
+With `tii` on, mode I, the null symbol of every other transmission frame (those whose first logical frame has frame phase 0) carries the pattern of `tii_main` (0 to 69) on the comb `tii_sub` (0 to 23), EN 300 401 clause 14.8: 16 pairs of carriers, both of a pair with the phase of the phase reference symbol of the first, at the level of the data carriers. This is what the DAB report of SYNWAVE-RF-ANALYZER reads. Other modes are refused.
+
+## Crest factor reduction and predistortion
+
+`cfr` clips each OFDM symbol at `cfr_papr_db` above the RMS, removes everything outside the carriers and repeats `cfr_iterations` times. It lowers the peaks and costs modulation error ratio. It sees only the samples, so a rate of 4096000 or 8192000 is better than 2048000. The peaks grow back a little after the filter.
+
+`dpd` puts a memoryless polynomial after the FIR filter, fitted on the first transmission frame to undo the SIMULATED amplifier: a Rapp amplitude curve (`pa_smoothness`) saturating `pa_backoff_db` above the RMS, with a phase shift up to `pa_phase_deg`. That amplifier is a model, not a description of any real part, and it has no memory. **A predistorted file only makes sense in front of the amplifier it was fitted to**; there is no feedback path from hardware. Use 8192000 samples a second, so that what the predistorter adds beside the channel is kept.
+
+## Measurements
+
+`measure` adds to the report, over the first `measure_frames` transmission frames, four stages: `before` (filtered, no reduction, no predistortion), `after` (what is written), and `amplifier_before` and `amplifier_after` (the same two through the SIMULATED amplifier). Each has:
+
+- `papr_db` and `papr_9999_db`: peak and 99.99 % power against the mean, null symbols left out.
+- `mer_db`: against the unfiltered, uncorrected signal, after fitting one complex gain per carrier; at most 99.
+- `critical_area` and `other_cases`: the worst margin in dB against the two curves of EN 300 401 figure 66 (power in 4 kHz against the power of the block). `mask_checked_up_to_hz` is half the sample rate; beyond it nothing is seen.
+
+These are values computed from samples in memory. No converter, amplifier or instrument has been measured.
+
+Result for a SIMULATED multiplex of six sub-channels, mode I, at 8192000 samples a second, two transmission frames, `--cfr --cfr-papr-db 7 --dpd --measure` and the default amplifier model:
+
+| Stage | PAPR 99.99 % (dB) | MER (dB) | Mask, critical area (dB) | Mask, other cases (dB) |
+|---|---|---|---|---|
+| `before` | 9.60 | 99 | +10.9 | +60.4 |
+| `after` (written, predistorted) | 8.70 | 30.5 | -41.8 | -24.1 |
+| `amplifier_before` | 7.95 | 31.8 | -39.0 | -15.7 |
+| `amplifier_after` | 7.47 | 30.9 | -0.9 | +2.6 |
+
+A predistorted signal is outside the mask by itself: it carries the opposite of what the amplifier adds. Behind the amplifier model the predistorter wins back about 38 dB in the critical area and still misses that curve by less than 1 dB; the MER left is what the crest factor reduction cost. With a clipping level of 8 dB or more the peaks are beyond what this amplifier can deliver at 9 dB of back off and the gain is much smaller.
 
 ## How it is checked
 
@@ -54,6 +105,9 @@ With the default settings the filter is flat within 0.05 dB up to 770 kHz and at
 - `test_dabmod_settings`: the defaults, every switch, the example file and the values refused.
 - `test_dabmod_figures`: figures printed in the standard (pseudo random sequence, puncturing, table 38, rows of the frequency interleaving tables, capacity units of every protection profile), the transform, the filter and the sample formats.
 - `test_dabmod_chain`: SIMULATED multiplexes through the modulator in the four modes, with and without the filter, and back through a plain receiver written for the test (`tests/dabmod_support.hpp`): every FIC and every sub-channel byte for byte.
+
+- `test_dabmod_sfn`: the time stamp read from ETI, where frames land with offsets and jumps, silence without stamp, and the carriers and phases of TII.
+- `test_dabmod_linear`: that crest factor reduction lowers the PAPR at a bounded cost in MER with the mask kept, and that the predistorter improves MER and mask behind the SIMULATED amplifier.
 
 The receiver of the test knows where each symbol starts and takes hard decisions on samples without noise. It **proves nothing** about synchronisation, noise or frequency errors, and it shares the carrier order and the puncturing table with the modulator. The phase reference symbol of modes II to IV is transcribed from the tables of the standard and has not been compared with any other implementation.
 
