@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | Technik | C++20 |
 | Ziel | Linux auf dem Rechenmodul |
 | Lizenz | GPL-3.0-or-later |
-| Tests | 10 (`ctest`) |
+| Tests | 12 (`ctest`) |
 
 ## 📡 Worum es geht
 
