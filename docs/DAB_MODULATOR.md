@@ -91,7 +91,7 @@ Result for a SIMULATED multiplex of six sub-channels, mode I, at 8192000 samples
 
 | Stage | PAPR 99.99 % (dB) | MER (dB) | Mask, critical area (dB) | Mask, other cases (dB) |
 |---|---|---|---|---|
-| `before` | 9.60 | 99 | +10.9 | +60.4 |
+| `before` | 9.60 | 99 | +10.6 | +55.8 |
 | `after` (written, predistorted) | 8.70 | 30.5 | -41.8 | -24.1 |
 | `amplifier_before` | 7.95 | 31.8 | -39.0 | -15.7 |
 | `amplifier_after` | 7.47 | 30.9 | -0.9 | +2.6 |
@@ -107,6 +107,7 @@ A predistorted signal is outside the mask by itself: it carries the opposite of 
 - `test_dabmod_chain`: SIMULATED multiplexes through the modulator in the four modes, with and without the filter, and back through a plain receiver written for the test (`tests/dabmod_support.hpp`): every FIC and every sub-channel byte for byte.
 
 - `test_dabmod_sfn`: the time stamp read from ETI, where frames land with offsets and jumps, silence without stamp, and the carriers and phases of TII.
+- `test_dabmod_fast` and `test_dabmod_scalar`: the fast transform, filter, coder and time interleaver against plain versions, with and without the SIMD instructions.
 - `test_dabmod_linear`: that crest factor reduction lowers the PAPR at a bounded cost in MER with the mask kept, and that the predistorter improves MER and mask behind the SIMULATED amplifier.
 
 The receiver of the test knows where each symbol starts and takes hard decisions on samples without noise. It **proves nothing** about synchronisation, noise or frequency errors, and it shares the carrier order and the puncturing table with the modulator. The phase reference symbol of modes II to IV is transcribed from the tables of the standard and has not been compared with any other implementation.
@@ -121,6 +122,21 @@ Result of that run for a multiplex of six sub-channels (equal protection of both
 | The same with SIMULATED noise (12 dB in 2.048 MHz), a frequency error of 23.4 kHz and a late start | 45 of 45 identical |
 | Samples against the host modulator of SYNWAVE-MUX | relative RMS difference 4e-8 |
 | Samples against the integer model of SYNWAVE-FPGA (equal protection only) | at most 1 unit of 32768 |
+
+## Speed
+
+The signal is computed in single precision. The transforms and the FIR filter handle several values at once: SSE2 on x86, AVX2 and FMA when the processor that runs has them (GCC and Clang builds), NEON on ARM64, and plain C++ anywhere else or with `SYNWAVE_DABMOD_NO_SIMD`. Nothing has to be configured.
+
+Measured with `/usr/bin/time` on an x86-64 computer (AMD Ryzen 5 7520U, Ubuntu 24.04 under WSL 2, GCC 13, `Release`), for a SIMULATED multiplex of four sub-channels, 500 frames (12 s of signal), mode I, 2048000 samples a second, `cf32` to a file; the best of several runs. ODR-DabMod 2.6.0 of Ubuntu, run as a separate program on the same input, is beside it:
+
+| | processor s per s of signal | largest memory |
+|---|---|---|
+| synwave-dabmod with FIR | 0.087 | 11.6 MB |
+| synwave-dabmod without FIR | 0.059 | 7.2 MB |
+| ODR-DabMod with its FIR | 0.237 | 43 MB |
+| ODR-DabMod without FIR | 0.21 | 34 MB |
+
+These figures belong to that computer and that signal. The NEON path has been tested on an ARM64 emulator only, which says nothing about its speed; it has not been timed on ARM hardware.
 
 ## Test vectors for another design of the modulator
 

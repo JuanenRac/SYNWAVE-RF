@@ -6,6 +6,7 @@
 // Energy dispersal (clause 10), punctured convolutional code (clause 11) and time interleaving (clause 12) of ETSI EN 300 401.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -82,59 +83,151 @@ inline std::optional<Profile> uep_profile(unsigned bitrate_kbps, unsigned level)
     return std::nullopt;
 }
 
-// Energy dispersal, then the mother code of rate 1/4 (octal 133, 171, 145, 133, constraint length 7), then puncturing and
-// padding. `bytes` holds profile.input_bits() / 8 bytes, the first bit in the most significant place.
-inline Bits encode(const std::uint8_t* bytes, const Profile& profile) {
-    constexpr std::array<unsigned, 4> generators{0133, 0171, 0145, 0133};
-    Bits out;
-    out.reserve(profile.output_bits());
-    Prbs dispersal;
-    unsigned window = 0;  // the newest bit in the seventh place
-    const std::size_t data = profile.input_bits();
-    std::size_t run = 0, left = std::size_t{profile.blocks[0]} * 32;  // input bits of the current run
-    std::uint32_t vector = 0;
-    for (std::size_t i = 0; i < data + 6; ++i) {
-        const unsigned bit = i < data ? (((bytes[i / 8] >> (7 - i % 8)) & 1U) ^ dispersal.next()) : 0U;
-        window = (window >> 1) | (bit << 6);
-        unsigned kept = 0xC;  // the four mother bits of a tail bit: 1100
-        if (i < data) {
-            while (left == 0) left = std::size_t{profile.blocks[++run]} * 32;
-            --left;
-            vector = kPuncturing[profile.indices[run] - 1];
-            kept = (vector >> (28 - 4 * (i % 8))) & 0xFU;  // a sub-block of 32 mother bits holds eight input bits
+// Coded bits packed 64 to a word, the first one in the most significant place.
+using Words = std::vector<std::uint64_t>;
+
+namespace coding_detail {
+
+constexpr std::size_t kMaxInputBytes = 1824 * 3;  // the largest logical frame of a sub-channel
+
+struct Tables {
+    // The 32 mother bits of eight input bits are state[six bits before them] xor byte[the eight]: the code is linear.
+    std::array<std::uint32_t, 64> state{};
+    std::array<std::uint32_t, 256> byte{};
+    std::array<std::array<std::uint8_t, 256>, 256> compress{};  // the bits of [value] under [mask], side by side
+    std::array<std::uint8_t, 256> ones{};
+    std::array<std::uint8_t, kMaxInputBytes> dispersal{};  // the sequence of clause 10, eight bits to a byte
+
+    Tables() {
+        // The mother code of rate 1/4 (octal 133, 171, 145, 133, constraint length 7), bit by bit; `window` holds the
+        // newest input bit in its seventh place.
+        const auto mother = [](unsigned before, unsigned value) {
+            constexpr std::array<unsigned, 4> generators{0133, 0171, 0145, 0133};
+            unsigned window = 0;
+            for (int i = 5; i >= 0; --i) window = (window >> 1) | (((before >> i) & 1U) << 6);
+            std::uint32_t out = 0;
+            for (int i = 7; i >= 0; --i) {
+                window = (window >> 1) | (((value >> i) & 1U) << 6);
+                for (const unsigned generator : generators) {
+                    unsigned v = window & generator;
+                    v ^= v >> 4;
+                    v ^= v >> 2;
+                    v ^= v >> 1;
+                    out = (out << 1) | (v & 1U);
+                }
+            }
+            return out;
+        };
+        for (unsigned s = 0; s < 64; ++s) state[s] = mother(s, 0);
+        for (unsigned v = 0; v < 256; ++v) byte[v] = mother(0, v);
+        for (unsigned mask = 0; mask < 256; ++mask) {
+            for (unsigned b = 0; b < 8; ++b) ones[mask] = static_cast<std::uint8_t>(ones[mask] + ((mask >> b) & 1U));
+            for (unsigned value = 0; value < 256; ++value) {
+                unsigned kept = 0;
+                for (int b = 7; b >= 0; --b) {
+                    if ((mask >> b) & 1U) kept = (kept << 1) | ((value >> b) & 1U);
+                }
+                compress[mask][value] = static_cast<std::uint8_t>(kept);
+            }
         }
-        for (unsigned j = 0; j < 4; ++j) {
-            if (((kept >> (3 - j)) & 1U) == 0) continue;
-            unsigned v = window & generators[j];
-            v ^= v >> 4;
-            v ^= v >> 2;
-            v ^= v >> 1;
-            out.push_back(static_cast<std::uint8_t>(v & 1U));
+        Prbs prbs;
+        for (auto& out : dispersal) {
+            unsigned v = 0;
+            for (int b = 0; b < 8; ++b) v = (v << 1) | prbs.next();
+            out = static_cast<std::uint8_t>(v);
         }
     }
-    out.insert(out.end(), profile.padding_bits, 0);
+};
+
+inline const Tables& tables() {
+    static const Tables t;
+    return t;
+}
+
+// Appends bits to words that start at zero.
+class BitWriter {
+public:
+    explicit BitWriter(std::uint64_t* out) : out_(out) {}
+    void put(std::uint32_t value, unsigned count) {  // the lowest `count` bits of `value`, at most 32
+        if (count == 0) return;
+        const unsigned room = 64 - used_;
+        if (count < room) {
+            word_ |= std::uint64_t{value} << (room - count);
+            used_ += count;
+        } else {
+            used_ = count - room;
+            *out_++ = word_ | (std::uint64_t{value} >> used_);
+            word_ = used_ == 0 ? 0 : std::uint64_t{value} << (64 - used_);
+        }
+    }
+    void finish() {
+        if (used_ != 0) *out_ = word_;
+    }
+
+private:
+    std::uint64_t* out_;
+    std::uint64_t word_ = 0;
+    unsigned used_ = 0;
+};
+
+}  // namespace coding_detail
+
+// Energy dispersal, then the mother code, then puncturing and padding. `bytes` holds profile.input_bits() / 8 bytes, the
+// first bit in the most significant place; `out` takes (profile.output_bits() + 63) / 64 words.
+inline void encode_words(const std::uint8_t* bytes, const Profile& profile, std::uint64_t* out) {
+    const coding_detail::Tables& t = coding_detail::tables();
+    std::fill(out, out + (profile.output_bits() + 63) / 64, std::uint64_t{0});
+    coding_detail::BitWriter writer(out);
+    const auto put = [&t, &writer](std::uint32_t mother, std::uint32_t vector) {
+        std::uint32_t kept = 0;
+        unsigned count = 0;
+        for (int shift = 24; shift >= 0; shift -= 8) {
+            const unsigned mask = (vector >> shift) & 0xFFU;
+            kept = (kept << t.ones[mask]) | t.compress[mask][(mother >> shift) & 0xFFU];
+            count += t.ones[mask];
+        }
+        writer.put(kept, count);
+    };
+    unsigned state = 0;
+    std::size_t at = 0;
+    for (std::size_t run = 0; run < profile.blocks.size(); ++run) {
+        if (profile.blocks[run] == 0) continue;
+        const std::uint32_t vector = kPuncturing[profile.indices[run] - 1];
+        for (std::size_t end = at + std::size_t{profile.blocks[run]} * 4; at < end; ++at) {  // a block holds four bytes
+            const unsigned value = bytes[at] ^ t.dispersal[at];
+            put(t.state[state] ^ t.byte[value], vector);
+            state = value & 0x3FU;
+        }
+    }
+    put(t.state[state], 0xCCCCCC00U);  // the six zero bits of the tail, two of four mother bits kept (clause 11.1.2)
+    writer.finish();
+}
+
+inline Bits unpack(const std::uint64_t* words, std::size_t bits) {
+    Bits out(bits);
+    for (std::size_t i = 0; i < bits; ++i) out[i] = static_cast<std::uint8_t>((words[i / 64] >> (63 - i % 64)) & 1U);
     return out;
 }
 
 // Clause 12: a bit at place i of the codeword of CIF r - d(i mod 16) is sent in CIF r. It starts empty (zeros), so the
-// first fifteen logical frames of a signal are not complete.
+// first fifteen logical frames of a signal are not complete. Codewords are whole words and always of the same length.
 class TimeInterleaver {
 public:
-    Bits next(Bits codeword) {
+    void next(const std::uint64_t* codeword, std::size_t words, std::uint64_t* out) {
         static constexpr std::array<std::size_t, 16> delay{0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15};
-        const std::size_t length = codeword.size();
-        history_[slot_] = std::move(codeword);
-        Bits out(length, 0);
-        for (std::size_t i = 0; i < length; ++i) {
-            const Bits& source = history_[(slot_ + 16 - delay[i % 16]) % 16];
-            if (i < source.size()) out[i] = source[i];
+        if (history_.size() != 16 * words) history_.assign(16 * words, 0);
+        std::copy(codeword, codeword + words, history_.begin() + static_cast<std::ptrdiff_t>(slot_ * words));
+        std::fill(out, out + words, std::uint64_t{0});
+        for (std::size_t place = 0; place < 16; ++place) {
+            const std::uint64_t mask = std::uint64_t{0x8000800080008000U} >> place;  // the bits i with i mod 16 = place
+            const std::uint64_t* source = history_.data() + ((slot_ + 16 - delay[place]) % 16) * words;
+            for (std::size_t w = 0; w < words; ++w) out[w] |= source[w] & mask;
         }
         slot_ = (slot_ + 1) % 16;
-        return out;
     }
 
 private:
-    std::array<Bits, 16> history_{};
+    Words history_;
     std::size_t slot_ = 0;
 };
 

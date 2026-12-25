@@ -7,6 +7,7 @@
 // is refused; this is not an analyzer of the stream.
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -21,11 +22,17 @@ constexpr std::size_t kEtiFrameBytes = 6144;
 
 // x^16 + x^12 + x^5 + 1, preset to ones, inverted: the CRC of ETI and of the FIBs.
 inline std::uint16_t crc16(const std::uint8_t* data, std::size_t count) {
+    static const std::array<std::uint16_t, 256> table = [] {
+        std::array<std::uint16_t, 256> out{};
+        for (unsigned v = 0; v < 256; ++v) {
+            std::uint16_t crc = static_cast<std::uint16_t>(v << 8);
+            for (int b = 0; b < 8; ++b) crc = static_cast<std::uint16_t>((crc & 0x8000U) != 0 ? (crc << 1) ^ 0x1021 : crc << 1);
+            out[v] = crc;
+        }
+        return out;
+    }();
     std::uint16_t crc = 0xFFFF;
-    for (std::size_t i = 0; i < count; ++i) {
-        crc = static_cast<std::uint16_t>(crc ^ (data[i] << 8));
-        for (int b = 0; b < 8; ++b) crc = static_cast<std::uint16_t>((crc & 0x8000U) != 0 ? (crc << 1) ^ 0x1021 : crc << 1);
-    }
+    for (std::size_t i = 0; i < count; ++i) crc = static_cast<std::uint16_t>((crc << 8) ^ table[(crc >> 8) ^ data[i]]);
     return static_cast<std::uint16_t>(crc ^ 0xFFFFU);
 }
 

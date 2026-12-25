@@ -37,22 +37,33 @@ inline std::size_t encode_samples(const std::vector<std::complex<float>>& in, Fo
         if (x < low || x > high) ++clipped;
         return static_cast<int>(std::clamp(x, low, high));
     };
-    for (const std::complex<float>& sample : in) {
-        for (const float v : {sample.real(), sample.imag()}) {
-            if (format == Format::kCf32) {
+    const std::size_t bytes = format == Format::kCf32 ? 4 : format == Format::kCs16 ? 2 : 1;
+    const std::size_t before = out.size();
+    out.resize(before + in.size() * 2 * bytes);
+    std::uint8_t* to = out.data() + before;
+    const float* values = reinterpret_cast<const float*>(in.data());  // a std::complex<float> is two floats in a row
+    const std::size_t count = in.size() * 2;
+    if (format == Format::kCf32) {
+        const std::uint16_t one = 1;
+        if (*reinterpret_cast<const std::uint8_t*>(&one) == 1) {  // a little-endian processor holds them as they are sent
+            if (count != 0) std::memcpy(to, values, count * 4);
+        } else {
+            for (std::size_t i = 0; i < count; ++i) {
                 std::uint32_t word = 0;
-                std::memcpy(&word, &v, 4);
-                for (int b = 0; b < 4; ++b) out.push_back(static_cast<std::uint8_t>(word >> (8 * b)));
-            } else if (format == Format::kCs16) {
-                const auto x = static_cast<std::uint16_t>(quantize(v, 32768.0F, 0.0F, -32767.0F, 32767.0F));
-                out.push_back(static_cast<std::uint8_t>(x));
-                out.push_back(static_cast<std::uint8_t>(x >> 8));
-            } else if (format == Format::kCs8) {
-                out.push_back(static_cast<std::uint8_t>(quantize(v, 128.0F, 0.0F, -127.0F, 127.0F)));
-            } else {
-                out.push_back(static_cast<std::uint8_t>(quantize(v, 128.0F, 127.5F, 0.0F, 255.0F)));
+                std::memcpy(&word, values + i, 4);
+                for (int b = 0; b < 4; ++b) *to++ = static_cast<std::uint8_t>(word >> (8 * b));
             }
         }
+    } else if (format == Format::kCs16) {
+        for (std::size_t i = 0; i < count; ++i) {
+            const auto x = static_cast<std::uint16_t>(quantize(values[i], 32768.0F, 0.0F, -32767.0F, 32767.0F));
+            *to++ = static_cast<std::uint8_t>(x);
+            *to++ = static_cast<std::uint8_t>(x >> 8);
+        }
+    } else if (format == Format::kCs8) {
+        for (std::size_t i = 0; i < count; ++i) *to++ = static_cast<std::uint8_t>(quantize(values[i], 128.0F, 0.0F, -127.0F, 127.0F));
+    } else {
+        for (std::size_t i = 0; i < count; ++i) *to++ = static_cast<std::uint8_t>(quantize(values[i], 128.0F, 127.5F, 0.0F, 255.0F));
     }
     return clipped;
 }
