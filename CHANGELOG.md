@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.2] - DAB modulator in software with SFN, TII, crest reduction and predistortion
+
 - README (eight languages) and architecture page: what the repository does today and the current number of automated tests.
 - CI: a push starts the workflow only on `main`, so a pull request is checked once.
 - `synwave-dabmod` reads the time stamp (TIST) of ETI(NI) and, with `--sfn`, places each transmission frame at the instant inside the second that the stamp and the offset of the site say, for single frequency networks; the output starts on a whole second. Off by default. Nothing is transmitted.

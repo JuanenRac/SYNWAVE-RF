@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "ecosystem": "SYNWAVE",
   "name": "SYNWAVE-RF",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "role": "RF profiles, transmit permission and telemetry",
   "stack": "C++20",
   "technologies": [
@@ -16,7 +16,7 @@
   "hardware_bound": false,
   "family": "Signal chain",
   "parent": "SYNWAVE-CORE",
-  "native_version": "0.0.1",
+  "native_version": "0.0.2",
   "build": "cmake -S . -B build && cmake --build build && ctest --test-dir build",
   "notes": "Transmit permission rule in C++ where an unknown input counts as no, plus a host model of level and gain along an RF chain. Nothing has run on SYNWAVE hardware."
 }
