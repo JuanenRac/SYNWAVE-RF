@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- README (eight languages) and architecture page: what the repository does today and the current number of automated tests.
+- CI: a push starts the workflow only on `main`, so a pull request is checked once.
 - `synwave-dabmod` reads the time stamp (TIST) of ETI(NI) and, with `--sfn`, places each transmission frame at the instant inside the second that the stamp and the offset of the site say, for single frequency networks; the output starts on a whole second. Off by default. Nothing is transmitted.
 - With `--sfn`, a frame without time stamp is silence (`sfn_mute`, on by default).
 - Transmitter identification (TII) in the null symbol, mode I (`--tii MAIN:SUB`, off by default).
