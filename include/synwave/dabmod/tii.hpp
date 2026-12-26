@@ -16,6 +16,13 @@ namespace synwave::rf::dabmod {
 
 constexpr unsigned kTiiMains = 70, kTiiSubs = 24;
 
+// One transmitter of a single frequency network in the null symbol, as a receiver would see it.
+struct TiiTransmitter {
+    unsigned main = 0, sub = 0;
+    double level_db = 0.0;  // against the data carriers
+    double delay_us = 0.0;
+};
+
 // The word of eight bits with four ones of a main identifier, in rising order; the first bit is the highest.
 inline unsigned tii_pattern(unsigned main) {
     unsigned seen = 0;

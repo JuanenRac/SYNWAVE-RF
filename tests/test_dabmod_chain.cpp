@@ -167,6 +167,92 @@ int gap() {
     return 0;
 }
 
+// The window joins the symbols: what is outside the ramps does not change, inside them it is the two neighbours weighed,
+// and the data come out as before.
+int windowed() {
+    for (const unsigned number : {1U, 2U, 3U, 4U}) {
+        const Mode& m = mode(number);
+        const Multiplex mux = make_multiplex(number, 8, mixed_channels(), 40 + number);
+        Settings plain{number, 1, 0.2};
+        Settings soft = plain;
+        soft.window = static_cast<unsigned>(m.guard / 4);
+        std::size_t frames = 0, other = 0;
+        const std::vector<Sample> a = modulate(mux, plain, frames), b = modulate(mux, soft, other);
+        CHECK(frames == other && a.size() == b.size());
+        const std::size_t taper = soft.window;
+        for (std::size_t l = 0; l < m.symbols; ++l) {
+            const std::size_t start = m.null_length + l * m.symbol_length();
+            for (std::size_t t = start + taper; t < start + m.symbol_length(); ++t) CHECK(a[t] == b[t]);
+        }
+        CHECK(demodulate(m, a.data(), 1) == demodulate(m, b.data(), 1));
+        // The tail of the last symbol wraps to the start of the frame.
+        CHECK(std::abs(b[0]) > 0.0F && b[taper] == Sample(0.0F, 0.0F));
+    }
+    return 0;
+}
+
+// Primed with the last fifteen logical frames, a recording has no incomplete frames: its second turn is the first one.
+int looped() {
+    const Multiplex mux = make_multiplex(1, 32, mixed_channels(), 51);
+    const Settings settings{1, 1, 0.2};
+    Modulator primed(settings), running(settings);
+    for (std::size_t i = 32 - 15; i < 32; ++i) CHECK(primed.prime(mux.frames[i]));
+    std::vector<Sample> x, y, first, third;
+    for (const EtiFrame& frame : mux.frames) {
+        if (primed.push(frame, x) == PushResult::Complete) first.insert(first.end(), x.begin(), x.end());
+    }
+    for (unsigned turn = 0; turn < 2; ++turn) {
+        third.clear();
+        for (const EtiFrame& frame : mux.frames) {
+            if (running.push(frame, y) == PushResult::Complete) third.insert(third.end(), y.begin(), y.end());
+        }
+    }
+    CHECK(first.size() == third.size() && first == third);
+    return 0;
+}
+
+// A sub-channel that keeps a larger allocation, and one that goes away, during a reconfiguration.
+int reconfiguration() {
+    const std::vector<Channel> channels{{1, 0, 0x22, 64}, {7, 100, 0x22, 64}};
+    const Multiplex mux = make_multiplex(1, 40, channels, 61);
+    Modulator modulator(Settings{1, 1, 0.2});
+    std::vector<Sample> samples;
+    std::vector<Bits> cifs;
+    for (std::size_t n = 0; n < mux.frames.size(); ++n) {
+        EtiFrame frame = mux.frames[n];
+        if (n >= 24) {
+            Stream gone = frame.streams[1];
+            frame.streams.pop_back();
+            frame.streams[0].cus = 64;
+            gone.data.clear();
+            gone.cus = 48;
+            frame.draining.push_back(gone);
+        }
+        const PushResult result = modulator.push(frame, samples);
+        CHECK(result != PushResult::Rejected);
+        if (result != PushResult::Complete) continue;
+        const Bits bits = demodulate(mode(1), samples.data(), 1);
+        for (std::size_t c = 0, at = 4 * 2304; c < 4; ++c, at += kCifBits) {
+            cifs.emplace_back(bits.begin() + static_cast<std::ptrdiff_t>(at), bits.begin() + static_cast<std::ptrdiff_t>(at + kCifBits));
+        }
+    }
+    CHECK(cifs.size() == 40);
+    static constexpr std::array<std::size_t, 16> delay{0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15};
+    // What the sub-channel that goes away had before is still sent, each bit with its delay.
+    for (std::size_t r = 9; r < 24; ++r) {
+        Bits word(48 * kCuBits);
+        for (std::size_t i = 0; i < word.size(); ++i) word[i] = cifs[r + delay[i % 16]][100 * kCuBits + i];
+        CHECK(decode(word.data(), *eep_profile(64, false, 3)) == mux.frames[r].streams[1].data);
+    }
+    EtiFrame bad = mux.frames[0];
+    bad.streams[0].cus = 1;
+    CHECK(modulator.push(bad, samples) == PushResult::Rejected);
+    bad = mux.frames[0];
+    bad.draining.push_back(bad.streams[0]);
+    CHECK(modulator.push(bad, samples) == PushResult::Rejected);
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -179,6 +265,9 @@ int main() {
     CHECK(levels_and_alignment() == 0);
     CHECK(refusals() == 0);
     CHECK(gap() == 0);
+    CHECK(windowed() == 0);
+    CHECK(looped() == 0);
+    CHECK(reconfiguration() == 0);
     std::printf("PASS\n");
     return 0;
 }

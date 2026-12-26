@@ -13,9 +13,11 @@
 #include <optional>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include "synwave/dabmod/output.hpp"
 #include "synwave/dabmod/tables.hpp"
+#include "synwave/dabmod/tii.hpp"
 
 namespace synwave::rf::dabmod {
 
@@ -35,6 +37,10 @@ struct Options {
     double sfn_offset_us = 0.0;
     bool tii = false;  // transmitter identification
     unsigned tii_main = 0, tii_sub = 0;
+    double tii_level_db = 0.0, tii_delay_us = 0.0;
+    std::vector<TiiTransmitter> tii_more;
+    unsigned window = 0;  // samples at 2.048 MS/s
+    bool loop = false;    // time interleaving around the whole input
     bool cfr = false;  // crest factor reduction
     double cfr_papr_db = 8.0;
     unsigned cfr_iterations = 4;
@@ -65,6 +71,24 @@ inline bool parse_whole(const std::string& text, unsigned low, unsigned high, un
     double x = 0.0;
     if (!parse_number(text, low, high, x) || x != std::floor(x)) return false;
     out = static_cast<unsigned>(x);
+    return true;
+}
+
+// "MAIN:SUB[:LEVEL_DB[:DELAY_US]]" into `out`; false for anything else.
+inline bool parse_tii(const std::string& text, TiiTransmitter& out) {
+    std::vector<std::string> parts;
+    for (std::size_t from = 0;;) {
+        const std::size_t colon = text.find(':', from);
+        parts.push_back(text.substr(from, colon == std::string::npos ? colon : colon - from));
+        if (colon == std::string::npos) break;
+        from = colon + 1;
+    }
+    if (parts.size() < 2 || parts.size() > 4) return false;
+    TiiTransmitter t;
+    if (!parse_whole(parts[0], 0, 69, t.main) || !parse_whole(parts[1], 0, 23, t.sub)) return false;
+    if (parts.size() > 2 && !parse_number(parts[2], -60.0, 20.0, t.level_db)) return false;
+    if (parts.size() > 3 && !parse_number(parts[3], -1000.0, 1000.0, t.delay_us)) return false;
+    out = t;
     return true;
 }
 
@@ -115,6 +139,27 @@ inline std::string set_option(Options& o, const std::string& key, const std::str
         if (!parse_whole(value, 0, 69, o.tii_main)) return "the TII main identifier goes from 0 to 69";
     } else if (key == "tii_sub") {
         if (!parse_whole(value, 0, 23, o.tii_sub)) return "the TII sub identifier goes from 0 to 23";
+    } else if (key == "tii_level_db") {
+        if (!parse_number(value, -60.0, 20.0, o.tii_level_db)) return "the TII level goes from -60 to 20 dB";
+    } else if (key == "tii_delay_us") {
+        if (!parse_number(value, -1000.0, 1000.0, o.tii_delay_us)) return "the TII delay goes from -1000 to 1000 microseconds";
+    } else if (key == "tii_also") {
+        std::vector<TiiTransmitter> more;
+        for (std::size_t from = 0; from < value.size();) {
+            std::size_t comma = value.find(',', from);
+            if (comma == std::string::npos) comma = value.size();
+            TiiTransmitter t;
+            if (!parse_tii(value.substr(from, comma - from), t) || more.size() >= 32) {
+                return "tii_also is a list of MAIN:SUB[:LEVEL_DB[:DELAY_US]], at most 32";
+            }
+            more.push_back(t);
+            from = comma + 1;
+        }
+        o.tii_more = std::move(more);
+    } else if (key == "window") {
+        if (!parse_whole(value, 0, 252, o.window)) return "the window goes from 0 to half the guard interval, at most 252 samples";
+    } else if (key == "loop") {
+        if (!parse_switch(value, o.loop)) return "loop is on or off";
     } else if (key == "cfr") {
         if (!parse_switch(value, o.cfr)) return "cfr is on or off";
     } else if (key == "cfr_papr_db") {

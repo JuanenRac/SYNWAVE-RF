@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- `include/synwave/dabmod/` is the reference DAB modulator of SYNWAVE, compared sample by sample with those of SYNWAVE-MUX and SYNWAVE-RF-ANALYZER in their tests.
+- `synwave-dabmod`: several transmitters in the TII of the null symbol, each with level and delay (`--tii MAIN:SUB:DB:US`, repeated; `tii_level_db`, `tii_delay_us`, `tii_also`).
+- `synwave-dabmod`: raised cosine window between symbols (`--window`, off by default) and time interleaving around the whole input for a recording played in a loop (`--loop`, off by default).
+- Modulator library: capacity units kept and sub-channels going away during a reconfiguration, and priming of the time interleaver.
+- A sub-channel that changes its place, size or protection goes on being interleaved, each bit with its delay, in place of starting again.
+
 - `synwave-dabmod` uses far less processor time, with the same signal: single precision transforms and FIR filter with SSE2, AVX2 (chosen on the processor that runs) or NEON on ARM64, plain C++ elsewhere; a coder that takes eight input bits at a time; time interleaving and frame assembly on whole words; exact eighth-turn phases for the differential modulation.
 - Tests of the fast transform, filter, coder and time interleaver against plain versions, also built without SIMD instructions.
 

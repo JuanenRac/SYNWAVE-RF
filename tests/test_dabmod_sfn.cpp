@@ -126,6 +126,36 @@ int identification() {
     return 0;
 }
 
+// Several transmitters, each with a level and a delay: the null symbol is the sum of them.
+int several() {
+    const Multiplex multiplex = make_multiplex(1, 8, mixed_channels(), 7);
+    Settings both;
+    both.tii = true;
+    both.tii_main = 12;
+    both.tii_sub = 3;
+    both.tii_more = {{40, 9, -6.0, 20.0}};
+    Modulator modulator(both);
+    std::vector<Sample> x;
+    const Mode& m = mode(1);
+    for (const EtiFrame& frame : multiplex.frames) {
+        if (modulator.push(frame, x) == PushResult::Complete) break;
+    }
+    const InverseFft fft(m.fft);
+    std::vector<std::complex<double>> f(m.fft);
+    for (std::size_t t = 0; t < m.fft; ++t) f[t] = std::conj(std::complex<double>(x[m.null_length - m.fft + t]));
+    fft.run(f);
+    const double unit = both.level / std::sqrt(static_cast<double>(m.carriers)) * static_cast<double>(m.fft);
+    const auto at = [&m](int c) { return c >= 0 ? static_cast<std::size_t>(c) : m.fft - static_cast<std::size_t>(-c); };
+    for (const int k : tii_carriers(12, 3)) CHECK(std::abs(std::abs(f[at(k)]) / unit - 1.0) < 1e-3);
+    for (const int k : tii_carriers(40, 9)) {
+        CHECK(std::abs(std::abs(f[at(k)]) / unit - std::pow(10.0, -6.0 / 20.0)) < 1e-3);
+        // The delay turns the upper carrier of a pair, 1 kHz higher, against the lower one (f holds the conjugate).
+        const double step = std::arg(std::conj(f[at(k + 1)]) * f[at(k)]);
+        CHECK(std::abs(-step / (2.0 * kPi * 1000.0) * -1e6 + 20.0) < 1e-2 || std::abs(step / (2.0 * kPi * 1000.0) * 1e6 - 20.0) < 1e-2);
+    }
+    return 0;
+}
+
 int switches() {
     Options o;
     CHECK(!o.sfn && o.sfn_mute && !o.tii && !o.cfr && !o.dpd && !o.measure);
@@ -140,13 +170,20 @@ int switches() {
     CHECK(!set_option(o, "cfr_papr_db", "2").empty() && !set_option(o, "cfr_iterations", "0").empty());
     CHECK(!set_option(o, "pa_backoff_db", "0").empty() && !set_option(o, "measure_frames", "9").empty());
     CHECK(!set_option(o, "sfn_offset_us", "2000000").empty() && o.sfn_offset_us == -12.5);
+    CHECK(o.window == 0 && !o.loop && o.tii_more.empty() && o.tii_level_db == 0.0 && o.tii_delay_us == 0.0);
+    CHECK(set_option(o, "window", "64").empty() && o.window == 64 && !set_option(o, "window", "253").empty());
+    CHECK(set_option(o, "loop", "on").empty() && o.loop && !set_option(o, "loop", "1").empty());
+    CHECK(set_option(o, "tii_level_db", "-3").empty() && !set_option(o, "tii_level_db", "21").empty());
+    CHECK(set_option(o, "tii_delay_us", "12.5").empty() && !set_option(o, "tii_delay_us", "1001").empty());
+    CHECK(set_option(o, "tii_also", "1:2,3:4:-6:10").empty() && o.tii_more.size() == 2 && o.tii_more[1].delay_us == 10.0);
+    CHECK(!set_option(o, "tii_also", "1:2,70:1").empty() && !set_option(o, "tii_also", "1").empty() && o.tii_more.size() == 2);
     return 0;
 }
 
 }  // namespace
 
 int main() {
-    if (stamps() != 0 || schedule() != 0 || identification() != 0 || switches() != 0) return 1;
+    if (stamps() != 0 || schedule() != 0 || identification() != 0 || several() != 0 || switches() != 0) return 1;
     std::puts("OK");
     return 0;
 }

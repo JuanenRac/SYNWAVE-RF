@@ -26,7 +26,9 @@ build/synwave-dabmod multiplex.eti signal.cf32
 | `--sfn`, `--no-sfn` | time the frames by their time stamps, see Single frequency network | off |
 | `--sfn-offset-us X` | delay of this site, -1000000 to 1000000 | 0 |
 | `--sfn-mute`, `--no-sfn-mute` | silence for a frame without time stamp, while `sfn` is on | on |
-| `--tii MAIN:SUB`, `--no-tii` | transmitter identification, mode I | off |
+| `--tii MAIN:SUB[:DB[:US]]`, `--no-tii` | transmitter identification, mode I, with the level and delay of the transmitter; give it again for further transmitters | off |
+| `--window N` | raised cosine between symbols, in samples at 2.048 MS/s, 0 to half the guard interval | 0 |
+| `--loop`, `--no-loop` | time interleaving around the whole input, to play the output in a loop | off |
 | `--cfr`, `--no-cfr` | crest factor reduction | off |
 | `--cfr-papr-db X`, `--cfr-iterations N` | clipping level above the RMS (3 to 15), passes (1 to 16) | 8, 4 |
 | `--dpd`, `--no-dpd`, `--dpd-order N` | predistortion for the SIMULATED amplifier, odd order 3 to 11 | off, 9 |
@@ -52,7 +54,7 @@ A report in JSON goes to standard error: mode, ETI frames read, frames with the 
 | Null symbol (zero, or TII, see below), phase reference symbol, block partitioning, QPSK, frequency interleaving, differential modulation, guard interval | 14 |
 | FIR low-pass: sinc under a Kaiser window, unit gain, its delay taken out | |
 
-A transmission frame starts at an ETI frame whose frame phase is a multiple of the number of CIFs of the mode (4, 1, 1 and 2 for modes I to IV). The first fifteen logical frames of a signal are not complete because of the time interleaving. After a gap in the frame phase the interleaving starts again.
+A transmission frame starts at an ETI frame whose frame phase is a multiple of the number of CIFs of the mode (4, 1, 1 and 2 for modes I to IV). The first fifteen logical frames of a signal are not complete because of the time interleaving. After a gap in the frame phase the interleaving starts again. A sub-channel that changes its place, size or protection (a multiplex reconfiguration, clause 6.5) goes on being interleaved, each bit with its delay.
 
 With the default settings the filter is flat within 0.05 dB up to 770 kHz and attenuates more than 55 dB from 930 kHz (computed from the taps by the tests). The spectrum has **not** been checked against the emission masks, which also depend on the converters and the amplifier.
 
@@ -70,6 +72,20 @@ With `sfn` on, the time stamp (TIST, ETS 300 799: 24 bits in units of 1/16.384 M
 ## Transmitter identification
 
 With `tii` on, mode I, the null symbol of every other transmission frame (those whose first logical frame has frame phase 0) carries the pattern of `tii_main` (0 to 69) on the comb `tii_sub` (0 to 23), EN 300 401 clause 14.8: 16 pairs of carriers, both of a pair with the phase of the phase reference symbol of the first, at the level of the data carriers. This is what the DAB report of SYNWAVE-RF-ANALYZER reads. Other modes are refused.
+
+Further transmitters can be added to the same null symbol, each with its level against the data carriers (-60 to 20 dB) and its delay (-1000 to 1000 us): `--tii 12:3 --tii 40:9:-6:20`, or `tii_also = 40:9:-6:20` in the settings file. This stands for what a receiver hears of a single frequency network.
+
+## Window and loop
+
+`window` joins each OFDM symbol to the next with a raised cosine inside the guard interval, which lowers the sidelobes before any filter. The tail of the last symbol of a transmission frame wraps to the start of that frame.
+
+`loop` reads the whole input first (at most 100 000 ETI frames), sends the whole transmission frames from the first frame that starts one, and primes the time interleaver with the last fifteen logical frames of that stretch, so that the file has no incomplete frames and can be played in a loop. With the FIR filter on, the first and last (taps - 1) / 2 samples are filtered against silence.
+
+## Reference implementation
+
+`include/synwave/dabmod/` is the reference DAB modulator of SYNWAVE. The other modulators are compared with it sample by sample in the tests of their repositories: the host model of SYNWAVE-MUX (`tests/test_reference_modulator.cpp`, the four modes, the three kinds of protection and a reconfiguration) and the one of SYNWAVE-RF-ANALYZER (`tests/test_modulator_reference.py`, the four modes, oversampling, window, loop and TII). The integer model of SYNWAVE-FPGA is compared by hand (`tests/chain/end_to_end.py`).
+
+A program that multiplexes and modulates by itself can fill `EtiFrame` directly, with the capacity units a sub-channel keeps (`Stream::cus`) and the sub-channels that are going away (`EtiFrame::draining`) during a reconfiguration; ETI does not carry them. `Modulator::prime` fills the time interleaver without sending.
 
 ## Crest factor reduction and predistortion
 

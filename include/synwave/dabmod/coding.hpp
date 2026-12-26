@@ -210,24 +210,26 @@ inline Bits unpack(const std::uint64_t* words, std::size_t bits) {
 }
 
 // Clause 12: a bit at place i of the codeword of CIF r - d(i mod 16) is sent in CIF r. It starts empty (zeros), so the
-// first fifteen logical frames of a signal are not complete. Codewords are whole words and always of the same length.
+// first fifteen logical frames of a signal are not complete. Codewords are whole words. Their length may change (a multiplex
+// reconfiguration, clause 6.5): each bit keeps its delay, and `width` says how many words the sub-channel occupies now
+// (0: as many as the codeword has). What a shorter or missing codeword does not have is sent as zeros.
 class TimeInterleaver {
 public:
-    void next(const std::uint64_t* codeword, std::size_t words, std::uint64_t* out) {
+    void next(const std::uint64_t* codeword, std::size_t words, std::uint64_t* out, std::size_t width = 0) {
         static constexpr std::array<std::size_t, 16> delay{0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15};
-        if (history_.size() != 16 * words) history_.assign(16 * words, 0);
-        std::copy(codeword, codeword + words, history_.begin() + static_cast<std::ptrdiff_t>(slot_ * words));
-        std::fill(out, out + words, std::uint64_t{0});
+        if (width == 0) width = words;
+        history_[slot_].assign(codeword, codeword + words);
+        std::fill(out, out + width, std::uint64_t{0});
         for (std::size_t place = 0; place < 16; ++place) {
             const std::uint64_t mask = std::uint64_t{0x8000800080008000U} >> place;  // the bits i with i mod 16 = place
-            const std::uint64_t* source = history_.data() + ((slot_ + 16 - delay[place]) % 16) * words;
-            for (std::size_t w = 0; w < words; ++w) out[w] |= source[w] & mask;
+            const Words& source = history_[(slot_ + 16 - delay[place]) % 16];
+            for (std::size_t w = 0, end = std::min(width, source.size()); w < end; ++w) out[w] |= source[w] & mask;
         }
         slot_ = (slot_ + 1) % 16;
     }
 
 private:
-    Words history_;
+    std::array<Words, 16> history_;
     std::size_t slot_ = 0;
 };
 
