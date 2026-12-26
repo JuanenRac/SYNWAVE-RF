@@ -41,6 +41,7 @@ struct Stream {
     unsigned sad = 0;  // start address in capacity units
     unsigned tpl = 0;  // type and protection level
     Bytes data;        // one logical frame
+    unsigned cus = 0;  // capacity units occupied when more than the data needs (reconfiguration); 0 none. Not in ETI.
 };
 
 struct EtiFrame {
@@ -51,6 +52,9 @@ struct EtiFrame {
     std::optional<std::uint32_t> tsta;  // time stamp (TIST) in units of 1/16.384 MHz inside the second; none when not sent
     Bytes fic;
     std::vector<Stream> streams;
+    // Sub-channels that are going away: no data, only what their time interleaving still holds, in `cus` units from `sad`.
+    // ETI does not carry them; a program that multiplexes and modulates by itself fills them.
+    std::vector<Stream> draining{};
 };
 
 // Fills `out` from the 6 144 bytes of `data`. On failure returns false and says why in `error`.
@@ -77,6 +81,7 @@ inline bool read_eti_frame(const std::uint8_t* data, EtiFrame& out, std::string&
     const std::size_t fic_bytes = mode(out.mode).fic_bytes;
     std::size_t size = fic_bytes;
     out.streams.assign(streams, Stream{});
+    out.draining.clear();
     for (unsigned s = 0; s < streams; ++s) {
         const std::uint8_t* word = data + 8 + 4 * std::size_t{s};
         Stream& stream = out.streams[s];

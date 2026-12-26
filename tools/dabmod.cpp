@@ -53,7 +53,10 @@ constexpr const char* kUsage =
     "  --sfn, --no-sfn              place the frames by their time stamps (TIST); sample 0 is a whole second (default off)\n"
     "  --sfn-offset-us X            delay of this site added to the stamps, -1000000 to 1000000 (default 0)\n"
     "  --sfn-mute, --no-sfn-mute    silence for a frame without time stamp while sfn is on (default on)\n"
-    "  --tii MAIN:SUB, --no-tii     transmitter identification, main 0 to 69, sub 0 to 23, mode I (default off)\n"
+    "  --tii MAIN:SUB[:DB[:US]], --no-tii   transmitter identification, main 0 to 69, sub 0 to 23, mode I (default off);\n"
+    "                               level and delay of the transmitter; give it again for further transmitters\n"
+    "  --window N                   raised cosine between symbols, samples at 2.048 MS/s, 0 to half the guard (default 0)\n"
+    "  --loop, --no-loop            time interleaving around the whole input, to play the output in a loop (default off)\n"
     "  --cfr, --no-cfr              crest factor reduction (default off); --cfr-papr-db 3 to 15 (8), --cfr-iterations (4)\n"
     "  --dpd, --no-dpd              predistortion for the SIMULATED amplifier (default off); --dpd-order (9)\n"
     "  --pa-backoff-db X, --pa-smoothness X, --pa-phase-deg X   the SIMULATED amplifier (9, 2, 10)\n"
@@ -112,6 +115,7 @@ int main(int argc, char** argv) {
             if (!file->empty() && *file != "-") *file = (folder / *file).string();
         }
     }
+    bool tii_given = false;  // the first --tii of the command line replaces what the settings file says
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         if (arg == "--help" || arg == "-h") {
@@ -128,7 +132,7 @@ int main(int argc, char** argv) {
             return name;
         };
         bool switched = false;
-        for (const std::string name : {"fir", "report", "sfn", "sfn-mute", "cfr", "dpd", "measure"}) {
+        for (const std::string name : {"fir", "report", "sfn", "sfn-mute", "cfr", "dpd", "measure", "loop"}) {
             if (arg == "--" + name || arg == "--no-" + name) {
                 set_option(o, key_of(name), arg == "--" + name ? "on" : "off");
                 switched = true;
@@ -149,10 +153,20 @@ int main(int argc, char** argv) {
             continue;
         }
         if (arg == "--tii") {
-            const std::size_t colon = value.find(':');
-            std::string why = colon == std::string::npos ? std::string("--tii is MAIN:SUB") : set_option(o, "tii_main", value.substr(0, colon));
-            if (why.empty()) why = set_option(o, "tii_sub", value.substr(colon + 1));
-            if (!why.empty()) return usage(why);
+            TiiTransmitter transmitter;
+            if (!parse_tii(value, transmitter)) return usage("--tii is MAIN:SUB[:LEVEL_DB[:DELAY_US]], main 0 to 69, sub 0 to 23");
+            if (!tii_given) {
+                o.tii_main = transmitter.main;
+                o.tii_sub = transmitter.sub;
+                o.tii_level_db = transmitter.level_db;
+                o.tii_delay_us = transmitter.delay_us;
+                o.tii_more.clear();
+                tii_given = true;
+            } else if (o.tii_more.size() < 32) {
+                o.tii_more.push_back(transmitter);
+            } else {
+                return usage("too many transmitters");
+            }
             set_option(o, "tii", "on");
             continue;
         }
@@ -217,17 +231,37 @@ int main(int argc, char** argv) {
         if (!bytes.empty() && std::fwrite(bytes.data(), 1, bytes.size(), out.get()) != bytes.size()) failed = true;
     };
 
-    while (!failed) {
+    // With loop on the whole input is read first: what is sent is its whole transmission frames from the first that starts
+    // one, and the time interleaver is primed with the last logical frames of that stretch.
+    std::vector<EtiFrame> whole;
+    std::size_t next_of_whole = 0;
+    const auto read_frame = [&](EtiFrame& frame) {
         const std::size_t got = std::fread(raw.data(), 1, raw.size(), in.get());
-        if (got == 0) break;
+        if (got == 0) return false;
         if (got != raw.size()) {
             error = "the input ends inside a frame";
             failed = true;
-            break;
+            return false;
         }
-        EtiFrame frame;
         if (!read_eti_frame(raw.data(), frame, error)) {
             failed = true;
+            return false;
+        }
+        return true;
+    };
+    if (o.loop) {
+        for (EtiFrame frame; read_frame(frame);) {
+            if (whole.size() >= 100000) return usage("loop takes at most 100000 ETI frames");
+            whole.push_back(std::move(frame));
+        }
+    }
+
+    while (!failed) {
+        EtiFrame frame;
+        if (o.loop) {
+            if (next_of_whole == whole.size()) break;
+            frame = whole[next_of_whole++];
+        } else if (!read_frame(frame)) {
             break;
         }
         ++eti_frames;
@@ -243,6 +277,7 @@ int main(int argc, char** argv) {
                 filter = std::make_unique<FirFilter>(taps_of_filter);
             }
             if (o.tii && number_of_mode != 1) return usage("TII is defined here for transmission mode I only");
+            if (o.window > m.guard / 2) return usage("the window is longer than half the guard interval of this mode");
             Settings settings;
             settings.mode = number_of_mode;
             settings.oversample = o.oversample;
@@ -250,11 +285,36 @@ int main(int argc, char** argv) {
             settings.tii = o.tii;
             settings.tii_main = o.tii_main;
             settings.tii_sub = o.tii_sub;
+            settings.tii_level_db = o.tii_level_db;
+            settings.tii_delay_us = o.tii_delay_us;
+            settings.tii_more = o.tii_more;
+            settings.window = o.window;
             if (o.measure) reference = std::make_unique<Modulator>(settings);
             settings.cfr = o.cfr;
             settings.cfr_papr_db = o.cfr_papr_db;
             settings.cfr_iterations = o.cfr_iterations;
             modulator = std::make_unique<Modulator>(settings);
+            if (o.loop) {
+                std::size_t first = 0;
+                while (first < whole.size() && whole[first].phase % m.cifs != 0) ++first;
+                const std::size_t usable = (whole.size() - first) / m.cifs * m.cifs;
+                if (usable == 0) break;
+                for (std::size_t i = 0; i < 15; ++i) {
+                    // The fifteen logical frames before the first one, going round the stretch.
+                    const EtiFrame& before = whole[first + (usable - 1 - (14 - i) % usable)];
+                    if (!modulator->prime(before) || (reference && !reference->prime(before))) {
+                        error = modulator->error();
+                        failed = true;
+                        break;
+                    }
+                }
+                if (failed) break;
+                whole.erase(whole.begin() + static_cast<std::ptrdiff_t>(first + usable), whole.end());
+                next_of_whole = first;
+                eti_frames = 0;
+                errored = 0;
+                continue;
+            }
         }
         const PushResult result = modulator->push(frame, samples);
         if (reference) reference->push(frame, reference_samples);
@@ -351,7 +411,12 @@ int main(int argc, char** argv) {
                          static_cast<unsigned long long>(schedule->unstamped()), static_cast<unsigned long long>(schedule->muted()),
                          static_cast<unsigned long long>(schedule->jumps()), static_cast<unsigned long long>(lead));
         }
-        if (o.tii) std::fprintf(stderr, ", \"tii\": {\"main_id\": %u, \"sub_id\": %u}", o.tii_main, o.tii_sub);
+        if (o.tii) {
+            std::fprintf(stderr, ", \"tii\": {\"main_id\": %u, \"sub_id\": %u, \"transmitters\": %zu}", o.tii_main, o.tii_sub,
+                         o.tii_more.size() + 1);
+        }
+        if (o.window != 0) std::fprintf(stderr, ", \"window\": %u", o.window);
+        if (o.loop) std::fputs(", \"loop\": true", stderr);
         if (o.cfr) std::fprintf(stderr, ", \"cfr\": {\"papr_db\": %.2f, \"iterations\": %u}", o.cfr_papr_db, o.cfr_iterations);
         if (o.dpd) std::fprintf(stderr, ", \"dpd\": {\"order\": %u}", o.dpd_order);
         if (modulator && !ideal.empty()) {
