@@ -67,6 +67,8 @@ SYNWAVE 是一个数字 FM（87-108 MHz）与 DAB（174-230 MHz）发射机/激�
 
 此外还有软件 DAB 调制器 `synwave-dabmod`：把 ETI(NI) 变成传输模式 I 至 IV 的 I/Q 采样文件，带 FIR 低通滤波器。它只写文件，不打开任何无线电设备。见 [docs/DAB_MODULATOR.md](docs/DAB_MODULATOR.md)。使用 `--sfn` 时，调制器按 ETI 的时间戳放置每一帧（单频网），还可加入发射机识别（TII）、峰均比降低和针对仿真放大器的预失真；默认全部关闭。
 
+该调制器是 SYNWAVE 的参考实现，与 SYNWAVE-MUX 和 SYNWAVE-RF-ANALYZER 的调制器逐采样比对；它可在 TII 中放入多个发射机、平滑符号边缘，并支持循环播放录音。
+
 ## 📊 项目状态
 
 | 项目 | 状态 |

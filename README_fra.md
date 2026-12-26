@@ -67,6 +67,8 @@ La règle d'autorisation en C++ : émettre n'est permis qu'armé et avec toutes 
 
 Ainsi qu'un modulateur DAB logiciel, `synwave-dabmod` : d'un ETI(NI) à un fichier d'échantillons I/Q dans les modes de transmission I à IV, avec un filtre passe-bas FIR. Il n'écrit que des fichiers ; aucune radio n'est ouverte. Voir [docs/DAB_MODULATOR.md](docs/DAB_MODULATOR.md). Avec `--sfn`, le modulateur place chaque trame selon l'horodatage de l'ETI (réseaux à fréquence unique) et peut ajouter l'identification de l'émetteur (TII), la réduction du facteur de crête et la prédistorsion face à un amplificateur SIMULÉ ; tout est désactivé par défaut.
 
+Ce modulateur est la référence de SYNWAVE, comparé échantillon par échantillon à ceux de SYNWAVE-MUX et SYNWAVE-RF-ANALYZER ; il peut placer plusieurs émetteurs dans la TII, adoucir les bords des symboles et lire un enregistrement en boucle.
+
 ## 📊 État du projet
 
 | Élément | État |

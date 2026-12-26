@@ -12,6 +12,7 @@ All notable changes to this project are documented here.
 
 - `synwave-dabmod` uses far less processor time, with the same signal: single precision transforms and FIR filter with SSE2, AVX2 (chosen on the processor that runs) or NEON on ARM64, plain C++ elsewhere; a coder that takes eight input bits at a time; time interleaving and frame assembly on whole words; exact eighth-turn phases for the differential modulation.
 - Tests of the fast transform, filter, coder and time interleaver against plain versions, also built without SIMD instructions.
+- README files and architecture page (eight languages) brought up to date with what is merged.
 
 ## [0.0.2] - DAB modulator in software with SFN, TII, crest reduction and predistortion
 
