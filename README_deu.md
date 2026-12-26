@@ -67,6 +67,8 @@ Die Freigaberegel in C++: Senden nur, wenn scharfgeschaltet und alle Eingänge b
 
 Außerdem ein DAB-Modulator in Software, `synwave-dabmod`: von ETI(NI) zu einer Datei mit I/Q-Werten in den Übertragungsmodi I bis IV, mit FIR-Tiefpass. Er schreibt nur Dateien; es wird kein Funkgerät geöffnet. Siehe [docs/DAB_MODULATOR.md](docs/DAB_MODULATOR.md). Mit `--sfn` setzt der Modulator jeden Rahmen nach dem Zeitstempel von ETI (Gleichwellennetze) und kann Senderkennung (TII), Crestfaktor-Reduktion und Vorverzerrung gegen einen SIMULIERTEN Verstärker hinzufügen; alles ab Werk aus.
 
+Dieser Modulator ist der Referenzmodulator von SYNWAVE, Abtastwert für Abtastwert mit denen von SYNWAVE-MUX und SYNWAVE-RF-ANALYZER verglichen; er kann mehrere Sender in die TII setzen, die Symbolkanten glätten und eine Aufnahme in Schleife abspielen.
+
 ## 📊 Projektstatus
 
 | Punkt | Stand |
